@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: dopamine
+  autoconfigure:
+    # TODO: MySQL 접속 정보를 추가한 뒤 이 제외 설정을 제거한다.
+    # DB 설정 전에도 서버가 시작될 수 있도록 DataSource 자동 설정을 잠시 끈다.
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
