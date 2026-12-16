@@ -22,4 +22,5 @@ jobs:
       deploy: ${{ github.event_name != 'pull_request' }}
       image-name: dopamine-server
       java-version: "21"
+      health-path: /api/health
     secrets: inherit
