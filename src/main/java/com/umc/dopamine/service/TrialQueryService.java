@@ -1,0 +1,129 @@
+package com.umc.dopamine.service;
+
+import com.umc.dopamine.dto.TrialCardResponse;
+import com.umc.dopamine.entity.Trial;
+import com.umc.dopamine.global.exception.BusinessException;
+import com.umc.dopamine.global.exception.ErrorCode;
+import com.umc.dopamine.global.response.PageResponse;
+import com.umc.dopamine.repository.CategoryRepository;
+import com.umc.dopamine.repository.OpinionRepository;
+import com.umc.dopamine.repository.TrialRepository;
+import com.umc.dopamine.repository.VoteRepository;
+import com.umc.dopamine.repository.projection.OptionVoteCount;
+import com.umc.dopamine.repository.projection.TrialCount;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 재판 카드 목록 조회. 투표 수·의견 수는 ERD에 집계 컬럼이 없어 votes·opinions에서 계산한다. */
+@Service
+@RequiredArgsConstructor
+public class TrialQueryService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final int CONTENT_PREVIEW_LENGTH = 100;
+
+    private final CategoryRepository categoryRepository;
+    private final TrialRepository trialRepository;
+    private final VoteRepository voteRepository;
+    private final OpinionRepository opinionRepository;
+    private final PopularityScoreCalculator popularityScoreCalculator;
+
+    /**
+     * 카테고리의 재판 목록을 정렬해서 돌려준다.
+     * 인기 점수는 votes·opinions에서 계산하므로 해당 카테고리의 재판을 모두 읽어 메모리에서 정렬한다.
+     * TODO: 재판 수가 많아지면 DB 정렬과 페이징으로 바꾼다.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<TrialCardResponse> getTrialsByCategory(
+            Long categoryId, String sort, int page, int size, Long memberId) {
+        validatePaging(page, size);
+        TrialSort trialSort = TrialSort.from(sort);
+        if (!categoryRepository.existsById(categoryId)) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        List<Trial> trials = trialRepository.findAllByCategoryId(categoryId);
+        return PageResponse.of(toSortedCards(trials, trialSort, memberId), page, size);
+    }
+
+    private void validatePaging(int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "page는 0 이상, size는 1~50이어야 합니다.");
+        }
+    }
+
+    private List<TrialCardResponse> toSortedCards(List<Trial> trials, TrialSort sort, Long memberId) {
+        if (trials.isEmpty()) {
+            return List.of();
+        }
+        List<Long> trialIds = trials.stream().map(Trial::getId).toList();
+        Map<Long, Long> voteCounts = sumVoteCounts(voteRepository.countByOption(trialIds));
+        Map<Long, Long> opinionCounts = toCountMap(opinionRepository.countByTrial(trialIds));
+        Set<Long> votedTrialIds = new HashSet<>(voteRepository.findVotedTrialIds(memberId, trialIds));
+        Map<Long, Double> scores = sort == TrialSort.POPULAR
+                ? popularityScoreCalculator.calculate(trialIds)
+                : Map.of();
+
+        return trials.stream()
+                .sorted(comparatorOf(sort, scores))
+                .map(trial -> toCard(trial,
+                        voteCounts.getOrDefault(trial.getId(), 0L),
+                        opinionCounts.getOrDefault(trial.getId(), 0L),
+                        votedTrialIds.contains(trial.getId())))
+                .toList();
+    }
+
+    private Map<Long, Long> sumVoteCounts(List<OptionVoteCount> rows) {
+        Map<Long, Long> result = new HashMap<>();
+        for (OptionVoteCount row : rows) {
+            result.merge(row.getTrialId(), row.getCount(), Long::sum);
+        }
+        return result;
+    }
+
+    private Map<Long, Long> toCountMap(List<TrialCount> rows) {
+        Map<Long, Long> result = new HashMap<>();
+        for (TrialCount row : rows) {
+            result.put(row.getTrialId(), row.getCount());
+        }
+        return result;
+    }
+
+    /** 점수가 같거나 최신순이면 나중에 쓴 재판이 먼저 나온다. */
+    private Comparator<Trial> comparatorOf(TrialSort sort, Map<Long, Double> scores) {
+        Comparator<Trial> latest = Comparator
+                .comparing(Trial::getCreatedAt)
+                .thenComparing(Trial::getId)
+                .reversed();
+        return switch (sort) {
+            case LATEST -> latest;
+            case POPULAR -> Comparator
+                    .comparingDouble((Trial trial) -> scores.getOrDefault(trial.getId(), 0.0))
+                    .reversed()
+                    .thenComparing(latest);
+        };
+    }
+
+    private TrialCardResponse toCard(Trial trial, long voteCount, long opinionCount, boolean voted) {
+        return new TrialCardResponse(
+                trial.getId(),
+                trial.getCategory().getId(),
+                trial.getCategory().getName(),
+                trial.getTitle(),
+                preview(trial.getBody()),
+                voteCount,
+                opinionCount,
+                voted,
+                trial.getCreatedAt());
+    }
+
+    private String preview(String body) {
+        return body.length() <= CONTENT_PREVIEW_LENGTH ? body : body.substring(0, CONTENT_PREVIEW_LENGTH) + "...";
+    }
+}
