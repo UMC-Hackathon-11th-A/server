@@ -136,8 +136,9 @@ class WithdrawApiIntegrationTest {
     void alreadyRevokedOrExpiredSessionsKeepTheirState() throws Exception {
         Tokens loggedOut = login("dopa01");
         logout("Bearer " + loggedOut.accessToken()).andExpect(status().isOk());
-        LocalDateTime logoutTime = jdbcTemplate.queryForObject(
-                "SELECT MAX(revoked_at) FROM auth_sessions", LocalDateTime.class);
+        String loggedOutSessionId = jdbcTemplate.queryForObject(
+                "SELECT session_id FROM auth_sessions WHERE revoked_at IS NOT NULL", String.class);
+        LocalDateTime logoutTime = revokedAtOf(loggedOutSessionId);
         Tokens expired = login("dopa01");
         jdbcTemplate.update("UPDATE auth_sessions SET expires_at = ? WHERE revoked_at IS NULL",
                 LocalDateTime.now(SEOUL).minusMinutes(1));
@@ -145,9 +146,8 @@ class WithdrawApiIntegrationTest {
         withdraw("Bearer " + login("dopa01").accessToken()).andExpect(status().isOk());
 
         // 로그아웃 시각은 덮어쓰지 않고, 이미 만료된 세션은 건드리지 않는다.
-        assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM auth_sessions WHERE revoked_at = ?", Integer.class, logoutTime))
-                .isEqualTo(1);
+        // 시각은 같은 방식으로 다시 읽어 비교한다 (SQL 조건값으로 넘기면 JVM 시간대에 따라 어긋날 수 있음).
+        assertThat(revokedAtOf(loggedOutSessionId)).isEqualTo(logoutTime);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM auth_sessions WHERE revoked_at IS NULL", Integer.class))
                 .isEqualTo(1);
@@ -212,6 +212,11 @@ class WithdrawApiIntegrationTest {
         result.andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+    }
+
+    private LocalDateTime revokedAtOf(String sessionId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT revoked_at FROM auth_sessions WHERE session_id = ?", LocalDateTime.class, sessionId);
     }
 
     private record Tokens(String accessToken, String refreshToken) {
