@@ -3,6 +3,8 @@ package com.umc.dopamine.service;
 import com.umc.dopamine.dto.LoginRequest;
 import com.umc.dopamine.dto.LoginResponse;
 import com.umc.dopamine.dto.LoginResult;
+import com.umc.dopamine.dto.RefreshResponse;
+import com.umc.dopamine.dto.RefreshResult;
 import com.umc.dopamine.dto.SignupRequest;
 import com.umc.dopamine.dto.SignupResponse;
 import com.umc.dopamine.entity.AuthSession;
@@ -10,11 +12,13 @@ import com.umc.dopamine.entity.Member;
 import com.umc.dopamine.global.config.AuthProperties;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
+import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.JwtTokenProvider;
 import com.umc.dopamine.global.security.RefreshTokenGenerator;
 import com.umc.dopamine.repository.AuthSessionRepository;
 import com.umc.dopamine.repository.MemberRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.UUID;
@@ -24,13 +28,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원가입과 로그인 비즈니스 로직.
+ * 회원가입·로그인·로그아웃·토큰 재발급 비즈니스 로직.
  * 형식·중복 검증, 비밀번호 해시, 로그인 실패 잠금, 토큰·인증 세션 발급을 담당한다.
  */
 @Service
 public class AuthService {
 
     static final String LOGIN_INPUT_REQUIRED_MESSAGE = "아이디와 비밀번호를 입력해 주세요.";
+    // 재발급 실패는 코드는 UNAUTHORIZED 그대로, 메시지만 재로그인 안내로 바꾼다.
+    static final String REFRESH_REJECTED_MESSAGE = "다시 로그인해 주세요.";
 
     private final MemberRepository memberRepository;
     private final AuthSessionRepository authSessionRepository;
@@ -114,6 +120,54 @@ public class AuthService {
 
         member.recordLoginSuccess();
         return issueTokens(member, now);
+    }
+
+    // 로그아웃: 현재 요청의 인증 세션만 폐기한다. 같은 계정의 다른 기기 세션은 그대로 둔다.
+    @Transactional
+    public void logout(AuthMember authMember) {
+        AuthSession session = authSessionRepository.findById(authMember.sessionId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        LocalDateTime now = LocalDateTime.now(clock);
+        // 인터셉터 검증 직후 다른 요청이 먼저 로그아웃한 경우도 이미 폐기된 세션으로 본다.
+        if (!session.isActive(now)) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        session.revoke(now);
+    }
+
+    // 토큰 재발급: 리프레시 토큰을 새 값으로 교체하고(옛 토큰은 즉시 무효) 같은 세션으로 액세스 JWT 를 새로 발급한다.
+    // 세션 만료 시각은 로그인 + 7일로 고정이며 재발급해도 늘리지 않는다.
+    @Transactional
+    public RefreshResult refresh(String refreshToken) {
+        if (isBlank(refreshToken)) {
+            throw refreshRejected();
+        }
+        byte[] oldHash = refreshTokenGenerator.hash(refreshToken);
+        AuthSession session = authSessionRepository.findWithMemberByRefreshTokenHash(oldHash)
+                .orElseThrow(AuthService::refreshRejected);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!session.isActive(now) || session.getMember().isDeleted()) {
+            throw refreshRejected();
+        }
+
+        String newRefreshToken = refreshTokenGenerator.generate();
+        // 조건부 UPDATE 로 교체한다. 같은 토큰으로 동시에 들어온 다른 요청이 먼저 바꿨다면 0건이라 실패한다.
+        int rotated = authSessionRepository.rotateRefreshToken(
+                session.getId(), oldHash, refreshTokenGenerator.hash(newRefreshToken), now);
+        if (rotated != 1) {
+            throw refreshRejected();
+        }
+
+        String accessToken = jwtTokenProvider.createAccessToken(session.getMember().getId(), session.getId());
+        return new RefreshResult(
+                RefreshResponse.bearer(accessToken),
+                newRefreshToken,
+                Duration.between(now, session.getExpiresAt())
+        );
+    }
+
+    private static BusinessException refreshRejected() {
+        return new BusinessException(ErrorCode.UNAUTHORIZED, REFRESH_REJECTED_MESSAGE);
     }
 
     // 로그인 1회마다 인증 세션을 새로 만들고, 세션 식별자를 액세스 JWT 에 담는다.

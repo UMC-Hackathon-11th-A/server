@@ -22,6 +22,11 @@ public record ApiResponse<T>(
         return new ApiResponse<>(true, OK_CODE, OK_MESSAGE, data);
     }
 
+    // 기본 성공 메시지 대신 API 별 메시지를 쓸 때 (예: 로그아웃)
+    public static <T> ApiResponse<T> ok(String message, T data) {
+        return new ApiResponse<>(true, OK_CODE, message, data);
+    }
+
     // 생성 API 는 API 마다 성공 메시지가 달라 메시지를 받는다.
     public static <T> ApiResponse<T> created(String message, T data) {
         return new ApiResponse<>(true, CREATED_CODE, message, data);

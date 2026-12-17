@@ -59,6 +59,16 @@ public class AuthSession {
         this.expiresAt = expiresAt;
     }
 
+    // 폐기되지 않았고 만료 시각 전이면 유효한 로그인 상태다.
+    public boolean isActive(LocalDateTime now) {
+        return revokedAt == null && now.isBefore(expiresAt);
+    }
+
+    // 로그아웃: 이 세션의 액세스 토큰과 리프레시 토큰을 모두 무효로 만든다.
+    public void revoke(LocalDateTime now) {
+        this.revokedAt = now;
+    }
+
     public static AuthSession create(String id, Member member, byte[] refreshTokenHash,
                                      LocalDateTime createdAt, LocalDateTime expiresAt) {
         return new AuthSession(id, member, refreshTokenHash, createdAt, expiresAt);

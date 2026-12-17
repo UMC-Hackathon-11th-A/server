@@ -34,8 +34,11 @@ public record AuthProperties(
             String sameSite
     ) {
 
+        // 재발급 API 의 @CookieValue 이름으로도 쓴다. 이름을 바꾸면 그쪽도 함께 바꿔야 한다.
+        public static final String DEFAULT_NAME = "refreshToken";
+
         public RefreshCookie {
-            name = name != null ? name : "refreshToken";
+            name = name != null ? name : DEFAULT_NAME;
             path = path != null ? path : "/api/auth/refresh";
             secure = secure != null ? secure : Boolean.TRUE;
             sameSite = sameSite != null ? sameSite : "Lax";
