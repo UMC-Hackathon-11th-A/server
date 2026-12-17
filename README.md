@@ -9,7 +9,7 @@
 - Java 21
 - Spring Boot
 - Gradle
-- Spring JDBC
+- Spring Data JPA
 - MySQL Connector/J
 - Springdoc OpenAPI / Swagger UI
 
