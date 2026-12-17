@@ -1,4 +1,79 @@
 package com.umc.dopamine.controller;
 
+import com.umc.dopamine.dto.AvailabilityResponse;
+import com.umc.dopamine.global.response.ApiResponse;
+import com.umc.dopamine.service.MemberService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 회원 API 의 HTTP 요청·응답 처리. 검증과 조회는 MemberService 에 맡긴다.
+ * Swagger 응답 어노테이션은 공통 응답 클래스(ApiResponse)와 이름이 같아 전체 경로로 쓴다.
+ */
+@Tag(name = "Member", description = "회원 API")
+@RestController
+@RequestMapping("/api/members")
 public class MemberController {
+
+    private final MemberService memberService;
+
+    public MemberController(MemberService memberService) {
+        this.memberService = memberService;
+    }
+
+    @Operation(
+            summary = "아이디 또는 닉네임 중복 확인",
+            description = """
+                    아이디 중복 확인과 닉네임 중복 확인이 같은 경로를 쓴다. 파라미터는 둘 중 하나만 보낸다.
+
+                    - 아이디 확인: `GET /api/members/availability?loginId=dopa01`
+                    - 닉네임 확인: `GET /api/members/availability?nickname=도파민러`
+
+                    둘 다 없거나 둘 다 보내면 400 INVALID_INPUT 이다.
+                    이미 사용 중이어도 오류가 아니라 200 과 `available=false` 로 응답한다.
+                    """
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "확인 완료 (사용 가능 여부는 available 로 판단)",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "사용 가능", value = """
+                                    {"success":true,"code":"OK","message":"요청이 성공했습니다.","data":{"available":true}}"""),
+                            @ExampleObject(name = "이미 사용 중", value = """
+                                    {"success":true,"code":"OK","message":"요청이 성공했습니다.","data":{"available":false}}""")
+                    })
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "파라미터 누락·중복, 형식 오류, 금칙어",
+                    content = @Content(mediaType = "application/json", examples = {
+                            @ExampleObject(name = "파라미터 없음 또는 둘 다 보냄", value = """
+                                    {"success":false,"code":"INVALID_INPUT","message":"입력값을 확인해 주세요.","data":null}"""),
+                            @ExampleObject(name = "아이디 형식 오류", value = """
+                                    {"success":false,"code":"INVALID_INPUT","message":"아이디는 영문 소문자와 숫자 4~8자여야 합니다.","data":null}"""),
+                            @ExampleObject(name = "닉네임 형식 오류", value = """
+                                    {"success":false,"code":"INVALID_INPUT","message":"닉네임은 한글·영문·숫자 2~10자여야 합니다.","data":null}"""),
+                            @ExampleObject(name = "닉네임 금칙어", value = """
+                                    {"success":false,"code":"NICKNAME_FORBIDDEN_WORD","message":"사용할 수 없는 닉네임입니다.","data":null}""")
+                    })
+            )
+    })
+    @GetMapping("/availability")
+    public ApiResponse<AvailabilityResponse> checkAvailability(
+            @Parameter(description = "아이디 확인 시 사용 (예: dopa01). 영문 소문자와 숫자 4~8자")
+            @RequestParam(required = false) String loginId,
+            @Parameter(description = "닉네임 확인 시 사용 (예: 도파민러). 한글·영문·숫자 2~10자")
+            @RequestParam(required = false) String nickname
+    ) {
+        return ApiResponse.ok(memberService.checkAvailability(loginId, nickname));
+    }
 }
