@@ -1,6 +1,8 @@
 package com.umc.dopamine.controller;
 
 import com.umc.dopamine.dto.TrialCardResponse;
+import com.umc.dopamine.dto.TrialCreateRequest;
+import com.umc.dopamine.dto.TrialCreateResponse;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.ApiResponse;
@@ -8,12 +10,17 @@ import com.umc.dopamine.global.response.PageResponse;
 import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.LoginMember;
 import com.umc.dopamine.service.TrialQueryService;
+import com.umc.dopamine.service.TrialService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Trial", description = "재판 API")
@@ -22,7 +29,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TrialController {
 
+    private final TrialService trialService;
     private final TrialQueryService trialQueryService;
+
+    @Operation(summary = "재판 작성", description = "카테고리, 제목, 본문, 선택지 목록(최소 2개)으로 재판을 등록한다.")
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<TrialCreateResponse> createTrial(
+            @LoginMember AuthMember loginMember, @RequestBody TrialCreateRequest request) {
+        TrialCreateResponse response = trialService.createTrial(loginMember.memberId(), request);
+        return ApiResponse.created("재판이 등록되었습니다.", response);
+    }
 
     @Operation(summary = "재판 목록 조회·검색",
             description = "keyword가 없으면 카테고리별 목록(categoryId 필수, sort는 popular(기본)/latest)을, "

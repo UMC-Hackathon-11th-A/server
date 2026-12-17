@@ -18,6 +18,7 @@ public enum ErrorCode {
 
     // 카테고리·재판
     INVALID_SORT(HttpStatus.BAD_REQUEST, "정렬 기준이 올바르지 않습니다."),
+    TRIAL_OPTIONS_INVALID(HttpStatus.BAD_REQUEST, "선택지는 이름이 서로 다른 2개 이상이어야 합니다."),
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다."),
 
     // 회원·인증

@@ -1,0 +1,27 @@
+package com.umc.dopamine.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+
+@Schema(description = "재판 작성 요청")
+public record TrialCreateRequest(
+        @Schema(description = "카테고리 번호", example = "2")
+        Long categoryId,
+
+        @Schema(description = "재판 질문, 5~40자", example = "카톡 읽씹 3시간, 이별 사유 된다?")
+        String title,
+
+        @Schema(description = "본문, 10~2000자", example = "사귄 지 200일 된 애인이 제 카톡을 3시간째 읽고 답이 없어요.")
+        String body,
+
+        @Schema(description = "선택지 목록. 최소 2개이며 배열 순서가 표시 순서가 된다.")
+        List<OptionRequest> options
+) {
+
+    @Schema(description = "선택지")
+    public record OptionRequest(
+            @Schema(description = "선택지 이름, 1~80자, 같은 재판 안에서 중복 불가", example = "헤어질 만한 사유다")
+            String label
+    ) {
+    }
+}
