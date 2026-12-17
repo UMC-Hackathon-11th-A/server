@@ -60,19 +60,16 @@ class LikedOpinionApiIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        // 재판 엔티티가 병합되기 전에도 실제 ERD의 조회 컬럼으로 검증한다.
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS trials (
-                    trial_id BIGINT PRIMARY KEY,
-                    title VARCHAR(40) NOT NULL
-                )
-                """);
-        jdbcTemplate.update("INSERT INTO trials (trial_id, title) VALUES (?, ?)", TRIAL_ID, "라면에 계란 넣기");
-
         LocalDateTime now = LocalDateTime.now(clock);
         Member member = memberRepository.saveAndFlush(Member.create("dopa01", "테스트 해시", "조회회원", now));
         memberId = member.getId();
         authorId = memberRepository.saveAndFlush(Member.create("dopa02", "테스트 해시", "작성회원", now)).getId();
+
+        // trials 테이블은 재판 엔티티가 만든다. NOT NULL 컬럼을 모두 채워 ERD와 같은 행을 넣는다.
+        jdbcTemplate.update("""
+                INSERT INTO trials (trial_id, author_id, category_id, title, body, created_at)
+                SELECT ?, ?, MIN(category_id), ?, ?, ? FROM categories
+                """, TRIAL_ID, authorId, "라면에 계란 넣기", "본문은 열 글자 이상입니다.", now);
 
         String sessionId = UUID.randomUUID().toString();
         authSessionRepository.saveAndFlush(AuthSession.create(sessionId, member, new byte[32], now, now.plusDays(1)));
