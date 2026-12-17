@@ -73,7 +73,7 @@ macOS / Linux:
 
 ## 데이터베이스
 
-- DBMS: MySQL 8.0
+- DBMS: MySQL 8.4
 - ORM: Spring Data JPA
 
 ### 데이터베이스 생성
@@ -84,7 +84,7 @@ CREATE DATABASE project_db;
 
 ### 환경변수 설정
 
-`.env.example`을 참고하여 데이터베이스 연결 정보를 설정합니다.
+`.env.example`을 복사해 프로젝트 루트에 `.env`를 만들고 데이터베이스 연결 정보와 JWT 서명 키를 설정합니다.
 
 ```env
 DB_HOST=localhost
@@ -92,7 +92,19 @@ DB_PORT=3306
 DB_NAME=project_db
 DB_USERNAME=
 DB_PASSWORD=
+
+# JWT
+JWT_SECRET=
 ```
+
+| 변수 | 설명 |
+| --- | --- |
+| `DB_HOST` | MySQL 호스트 (기본값 `localhost`) |
+| `DB_PORT` | MySQL 포트 (기본값 `3306`) |
+| `DB_NAME` | 사용할 데이터베이스 이름 (기본값 `project_db`) |
+| `DB_USERNAME` | MySQL 사용자 이름 |
+| `DB_PASSWORD` | MySQL 비밀번호 |
+| `JWT_SECRET` | JWT 토큰 서명 키 (HS256 기준 32바이트 이상의 임의 문자열) |
 
 > 실제 값을 담은 `.env` 파일은 `.gitignore`에 등록되어 있으므로 저장소에 올리지 않습니다.
 
