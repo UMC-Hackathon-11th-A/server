@@ -2,6 +2,10 @@ package com.umc.dopamine.global.security;
 
 import com.umc.dopamine.global.config.AuthProperties;
 import com.umc.dopamine.global.config.JwtProperties;
+import com.umc.dopamine.global.exception.BusinessException;
+import com.umc.dopamine.global.exception.ErrorCode;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +16,7 @@ import javax.crypto.SecretKey;
 import org.springframework.stereotype.Component;
 
 /**
- * 액세스 JWT 발급기. HS256 으로 서명하고 회원 번호(sub)와 인증 세션 식별자(sid)를 담는다.
+ * 액세스 JWT 발급·검증기. HS256 으로 서명하고 회원 번호(sub)와 인증 세션 식별자(sid)를 담는다.
  */
 @Component
 public class JwtTokenProvider {
@@ -41,6 +45,28 @@ public class JwtTokenProvider {
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey(), Jwts.SIG.HS256)
                 .compact();
+    }
+
+    // 서명과 만료를 검증하고 회원 번호·세션 ID 를 꺼낸다. 어떤 이유로든 실패하면 401 이다.
+    public AccessTokenClaims parseAccessToken(String token) {
+        SecretKey key = signingKey();
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .clock(() -> Date.from(clock.instant()))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            Long memberId = Long.valueOf(claims.getSubject());
+            String sessionId = claims.get(SESSION_ID_CLAIM, String.class);
+            if (sessionId == null || sessionId.isBlank()) {
+                throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            }
+            return new AccessTokenClaims(memberId, sessionId);
+        } catch (JwtException | IllegalArgumentException e) {
+            // 위조·형식 오류·만료·sub 가 숫자가 아닌 경우
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
     }
 
     // 서명 키가 없으면 앱 기동은 막지 않고, 토큰을 발급하려는 시점에 오류를 낸다.
