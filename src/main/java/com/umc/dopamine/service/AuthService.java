@@ -10,6 +10,7 @@ import com.umc.dopamine.entity.Member;
 import com.umc.dopamine.global.config.AuthProperties;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
+import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.JwtTokenProvider;
 import com.umc.dopamine.global.security.RefreshTokenGenerator;
 import com.umc.dopamine.repository.AuthSessionRepository;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원가입과 로그인 비즈니스 로직.
+ * 회원가입·로그인·로그아웃 비즈니스 로직.
  * 형식·중복 검증, 비밀번호 해시, 로그인 실패 잠금, 토큰·인증 세션 발급을 담당한다.
  */
 @Service
@@ -114,6 +115,19 @@ public class AuthService {
 
         member.recordLoginSuccess();
         return issueTokens(member, now);
+    }
+
+    // 로그아웃: 현재 요청의 인증 세션만 폐기한다. 같은 계정의 다른 기기 세션은 그대로 둔다.
+    @Transactional
+    public void logout(AuthMember authMember) {
+        AuthSession session = authSessionRepository.findById(authMember.sessionId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        LocalDateTime now = LocalDateTime.now(clock);
+        // 인터셉터 검증 직후 다른 요청이 먼저 로그아웃한 경우도 이미 폐기된 세션으로 본다.
+        if (!session.isActive(now)) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        session.revoke(now);
     }
 
     // 로그인 1회마다 인증 세션을 새로 만들고, 세션 식별자를 액세스 JWT 에 담는다.
