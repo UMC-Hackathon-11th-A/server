@@ -73,11 +73,28 @@ macOS / Linux:
 
 ## 데이터베이스
 
-MySQL 연결을 위한 드라이버가 프로젝트에 포함되어 있습니다.
+- DBMS: MySQL 8.0
+- ORM: Spring Data JPA
 
-현재 기본 설정에서는 DB 설정 전에도 서버가 시작될 수 있도록
-DataSource 자동 설정을 일시적으로 제외하고 있습니다.
-DB 연결 및 배포 환경 구성은 팀의 서버 설정을 확인해 주세요.
+### 데이터베이스 생성
+
+```sql
+CREATE DATABASE project_db;
+```
+
+### 환경변수 설정
+
+`.env.example`을 참고하여 데이터베이스 연결 정보를 설정합니다.
+
+```env
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=project_db
+DB_USERNAME=
+DB_PASSWORD=
+```
+
+> 실제 값을 담은 `.env` 파일은 `.gitignore`에 등록되어 있으므로 저장소에 올리지 않습니다.
 
 ## 폴더 구조
 
