@@ -11,6 +11,7 @@ import com.umc.dopamine.global.config.AuthProperties;
 import com.umc.dopamine.global.response.ApiResponse;
 import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.LoginMember;
+import com.umc.dopamine.global.security.RefreshTokenCookieFactory;
 import com.umc.dopamine.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,10 +22,8 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.time.Duration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,11 +44,11 @@ public class AuthController {
     private static final String LOGOUT_SUCCESS_MESSAGE = "로그아웃되었습니다.";
 
     private final AuthService authService;
-    private final AuthProperties authProperties;
+    private final RefreshTokenCookieFactory refreshTokenCookieFactory;
 
-    public AuthController(AuthService authService, AuthProperties authProperties) {
+    public AuthController(AuthService authService, RefreshTokenCookieFactory refreshTokenCookieFactory) {
         this.authService = authService;
-        this.authProperties = authProperties;
+        this.refreshTokenCookieFactory = refreshTokenCookieFactory;
     }
 
     @Operation(
@@ -141,7 +140,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody LoginRequest request) {
         LoginResult result = authService.login(request);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, createRefreshTokenCookie(result.refreshToken()).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.issue(result.refreshToken()).toString())
                 .body(ApiResponse.ok(result.response()));
     }
 
@@ -177,7 +176,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> logout(@LoginMember AuthMember loginMember) {
         authService.logout(loginMember);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, expiredRefreshTokenCookie().toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.expire().toString())
                 .body(ApiResponse.ok(LOGOUT_SUCCESS_MESSAGE, null));
     }
 
@@ -219,28 +218,7 @@ public class AuthController {
         RefreshResult result = authService.refresh(refreshToken);
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE,
-                        refreshTokenCookie(result.refreshToken(), result.refreshTokenMaxAge()).toString())
+                        refreshTokenCookieFactory.issue(result.refreshToken(), result.refreshTokenMaxAge()).toString())
                 .body(ApiResponse.ok(result.response()));
-    }
-
-    // 쿠키 속성은 application.yaml 의 auth.refresh-cookie.* 로 바꿀 수 있다.
-    private ResponseCookie createRefreshTokenCookie(String refreshToken) {
-        return refreshTokenCookie(refreshToken, authProperties.refreshSessionValidity());
-    }
-
-    // 브라우저가 쿠키를 지우도록 같은 이름·경로·속성에 빈 값과 Max-Age=0 을 보낸다.
-    private ResponseCookie expiredRefreshTokenCookie() {
-        return refreshTokenCookie("", Duration.ZERO);
-    }
-
-    private ResponseCookie refreshTokenCookie(String value, Duration maxAge) {
-        AuthProperties.RefreshCookie cookie = authProperties.refreshCookie();
-        return ResponseCookie.from(cookie.name(), value)
-                .httpOnly(true)
-                .secure(cookie.secure())
-                .sameSite(cookie.sameSite())
-                .path(cookie.path())
-                .maxAge(maxAge)
-                .build();
     }
 }
