@@ -1,4 +1,70 @@
 package com.umc.dopamine.entity;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 의견(opinions) 테이블 엔티티. 의견 기능은 4번이 구현하며,
+ * 여기서는 재판 목록의 의견 수 집계에 필요한 조회를 위해 정의한다.
+ */
+@Entity
+@Table(name = "opinions")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Opinion {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "opinion_id", columnDefinition = "BIGINT UNSIGNED")
+    private Long id;
+
+    @Column(name = "trial_id", nullable = false, columnDefinition = "BIGINT UNSIGNED")
+    private Long trialId;
+
+    @Column(name = "author_id", nullable = false, columnDefinition = "BIGINT UNSIGNED")
+    private Long authorId;
+
+    @Column(name = "body", nullable = false, length = 300)
+    private String body;
+
+    @Column(name = "created_at", nullable = false, updatable = false,
+            columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
+    private LocalDateTime createdAt;
+
+    @Column(name = "edited_at", columnDefinition = "DATETIME")
+    private LocalDateTime editedAt;
+
+    @Column(name = "deleted_at", columnDefinition = "DATETIME")
+    private LocalDateTime deletedAt;
+
+    public Opinion(Long trialId, Long authorId, String body) {
+        this(trialId, authorId, body, null);
+    }
+
+    public Opinion(Long trialId, Long authorId, String body, LocalDateTime createdAt) {
+        this.trialId = trialId;
+        this.authorId = authorId;
+        this.body = body;
+        this.createdAt = createdAt;
+    }
+
+    public void delete(LocalDateTime now) {
+        this.deletedAt = now;
+    }
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
 }
