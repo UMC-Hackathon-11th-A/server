@@ -1,0 +1,59 @@
+package com.umc.dopamine.service;
+
+import com.umc.dopamine.dto.OpinionBodyRequest;
+import com.umc.dopamine.dto.OpinionCreateResponse;
+import com.umc.dopamine.entity.Opinion;
+import com.umc.dopamine.entity.TrialOption;
+import com.umc.dopamine.entity.Vote;
+import com.umc.dopamine.entity.VoteId;
+import com.umc.dopamine.global.exception.BusinessException;
+import com.umc.dopamine.global.exception.ErrorCode;
+import com.umc.dopamine.repository.OpinionRepository;
+import com.umc.dopamine.repository.TrialOptionRepository;
+import com.umc.dopamine.repository.TrialRepository;
+import com.umc.dopamine.repository.VoteRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 의견 작성·수정. 목록·좋아요·삭제는 OpinionService가 맡는다. */
+@Service
+@RequiredArgsConstructor
+public class OpinionWriteService {
+
+    private static final int BODY_MAX_LENGTH = 300;
+
+    private final TrialRepository trialRepository;
+    private final TrialOptionRepository trialOptionRepository;
+    private final VoteRepository voteRepository;
+    private final OpinionRepository opinionRepository;
+    private final Clock clock;
+
+    /** 투표한 회원만 의견을 쓸 수 있고, 의견에는 내가 투표한 선택지가 붙는다. 같은 재판에 여러 번 쓸 수 있다. */
+    @Transactional
+    public OpinionCreateResponse createOpinion(Long memberId, Long trialId, OpinionBodyRequest request) {
+        String body = validateBody(request);
+        if (!trialRepository.existsById(trialId)) {
+            throw new BusinessException(ErrorCode.TRIAL_NOT_FOUND);
+        }
+        Vote vote = voteRepository.findById(new VoteId(trialId, memberId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.VOTE_REQUIRED));
+        TrialOption option = trialOptionRepository.findById(vote.getOptionId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
+
+        Opinion opinion = opinionRepository.save(new Opinion(trialId, memberId, body, LocalDateTime.now(clock)));
+        return new OpinionCreateResponse(
+                opinion.getId(), trialId, option.getId(), option.getLabel(), opinion.getBody(), 0, opinion.getCreatedAt());
+    }
+
+    /** 앞뒤 공백을 제거한 본문을 돌려준다. 비었거나 300자를 넘으면 예외를 던진다. */
+    static String validateBody(OpinionBodyRequest request) {
+        String body = request == null || request.body() == null ? "" : request.body().strip();
+        if (body.isEmpty() || body.length() > BODY_MAX_LENGTH) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "의견을 1~300자로 입력해 주세요.");
+        }
+        return body;
+    }
+}
