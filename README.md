@@ -117,6 +117,7 @@ server/
 │   │   ├── java/com/umc/dopamine/
 │   │   │   ├── controller/        # HTTP 요청 및 응답 처리
 │   │   │   ├── dto/               # 요청·응답 데이터 객체
+│   │   │   ├── entity/            # 데이터 모델
 │   │   │   ├── repository/        # 데이터 접근
 │   │   │   ├── service/           # 비즈니스 로직
 │   │   │   └── DopamineApplication.java
