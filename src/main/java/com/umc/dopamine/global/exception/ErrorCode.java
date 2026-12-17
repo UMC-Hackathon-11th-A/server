@@ -1,0 +1,40 @@
+package com.umc.dopamine.global.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+/**
+ * API 명세서의 오류 코드 목록.
+ * 도메인별 오류 코드는 담당자가 이 enum 에 추가해서 사용한다.
+ */
+@Getter
+public enum ErrorCode {
+
+    // 공통
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
+
+    // 회원·인증
+    PASSWORD_SAME_AS_LOGIN_ID(HttpStatus.BAD_REQUEST, "비밀번호는 아이디와 달라야 합니다."),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "비밀번호 확인이 일치하지 않습니다."),
+    NICKNAME_FORBIDDEN_WORD(HttpStatus.BAD_REQUEST, "사용할 수 없는 닉네임입니다."),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    LOGIN_ID_DUPLICATED(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
+    NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 1분 후 다시 시도해 주세요.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+
+    // 응답의 code 값은 enum 이름을 그대로 쓴다.
+    public String getCode() {
+        return name();
+    }
+}
