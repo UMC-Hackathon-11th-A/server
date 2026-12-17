@@ -20,8 +20,29 @@ spring:
         format_sql: true
 
 jwt:
-  # JWT 토큰 서명 키. 비어 있으면 토큰 발급 시 오류를 내도록 구현한다.
+  # JWT 토큰 서명 키(HS256, 32바이트 이상). 비어 있으면 토큰 발급 시 오류를 낸다.
   secret: ${JWT_SECRET:}
+
+# 인증 정책 (API 명세서 확정값)
+auth:
+  access-token-validity: 15m
+  refresh-session-validity: 7d
+  max-login-failures: 5
+  login-lock-duration: 1m
+  refresh-cookie:
+    name: refreshToken
+    path: /api/auth/refresh
+    # 로컬 http 에서 브라우저로 쿠키를 확인하려면 REFRESH_COOKIE_SECURE=false 로 실행한다.
+    secure: ${REFRESH_COOKIE_SECURE:true}
+    same-site: Lax
+
+member:
+  nickname:
+    # TODO: 금칙어 목록 확정 후 교체 (현재 임시 값)
+    forbidden-words:
+      - 관리자
+      - 운영자
+      - admin
 
 # 배포 환경(prod 프로필 포함)에서도 Swagger UI와 API 문서를 열어 둔다.
 springdoc:
