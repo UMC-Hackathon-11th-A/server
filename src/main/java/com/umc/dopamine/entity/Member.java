@@ -100,4 +100,9 @@ public class Member {
         failedLoginCount = 0;
         lockedUntil = null;
     }
+
+    // 탈퇴: 행은 지우지 않고 탈퇴 시각만 남긴다. 작성물·투표·의견·좋아요는 이 회원을 계속 참조한다.
+    public void withdraw(LocalDateTime now) {
+        this.deletedAt = now;
+    }
 }

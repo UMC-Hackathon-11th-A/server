@@ -2,20 +2,28 @@ package com.umc.dopamine.controller;
 
 import com.umc.dopamine.dto.AvailabilityResponse;
 import com.umc.dopamine.global.response.ApiResponse;
+import com.umc.dopamine.global.security.AuthMember;
+import com.umc.dopamine.global.security.LoginMember;
+import com.umc.dopamine.global.security.RefreshTokenCookieFactory;
 import com.umc.dopamine.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 회원 API 의 HTTP 요청·응답 처리. 검증과 조회는 MemberService 에 맡긴다.
+ * 회원 API 의 HTTP 요청·응답 처리(중복 확인, 탈퇴). 검증과 처리는 MemberService 에 맡긴다.
  * Swagger 응답 어노테이션은 공통 응답 클래스(ApiResponse)와 이름이 같아 전체 경로로 쓴다.
  */
 @Tag(name = "Member", description = "회원 API")
@@ -23,10 +31,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/members")
 public class MemberController {
 
-    private final MemberService memberService;
+    private static final String WITHDRAW_SUCCESS_MESSAGE = "탈퇴가 완료되었습니다.";
 
-    public MemberController(MemberService memberService) {
+    private final MemberService memberService;
+    private final RefreshTokenCookieFactory refreshTokenCookieFactory;
+
+    public MemberController(MemberService memberService, RefreshTokenCookieFactory refreshTokenCookieFactory) {
         this.memberService = memberService;
+        this.refreshTokenCookieFactory = refreshTokenCookieFactory;
     }
 
     @Operation(
@@ -75,5 +87,42 @@ public class MemberController {
             @RequestParam(required = false) String nickname
     ) {
         return ApiResponse.ok(memberService.checkAvailability(loginId, nickname));
+    }
+
+    @Operation(
+            summary = "회원 탈퇴",
+            description = """
+                    탈퇴 시각을 기록하고 이 회원의 모든 로그인 세션을 폐기한다. 본문은 없다.
+                    모든 기기의 액세스 토큰과 리프레시 토큰이 바로 무효가 되고, 탈퇴한 계정으로는 다시 로그인할 수 없다.
+
+                    작성한 재판·투표·의견·좋아요 기록은 지우지 않는다.
+                    탈퇴 후에도 같은 아이디·닉네임으로 다시 가입할 수 없다.
+                    """
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "탈퇴 완료",
+                    headers = @Header(
+                            name = HttpHeaders.SET_COOKIE,
+                            description = "리프레시 토큰 쿠키 삭제. 예: refreshToken=; Path=/api/auth/refresh; Max-Age=0; Secure; HttpOnly; SameSite=Lax",
+                            schema = @Schema(type = "string")
+                    ),
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(name = "탈퇴 완료", value = """
+                            {"success":true,"code":"OK","message":"탈퇴가 완료되었습니다.","data":null}"""))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401",
+                    description = "토큰 없음·유효하지 않음, 이미 탈퇴한 회원",
+                    content = @Content(mediaType = "application/json", examples = @ExampleObject(name = "인증 필요", value = """
+                            {"success":false,"code":"UNAUTHORIZED","message":"로그인이 필요합니다.","data":null}"""))
+            )
+    })
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> withdraw(@LoginMember AuthMember loginMember) {
+        memberService.withdraw(loginMember);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.expire().toString())
+                .body(ApiResponse.ok(WITHDRAW_SUCCESS_MESSAGE, null));
     }
 }
