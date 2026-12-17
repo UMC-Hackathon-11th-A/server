@@ -1,4 +1,7 @@
 package com.umc.dopamine.repository;
 
-public class TrialRepository {
+import com.umc.dopamine.entity.Trial;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface TrialRepository extends JpaRepository<Trial, Long> {
 }
