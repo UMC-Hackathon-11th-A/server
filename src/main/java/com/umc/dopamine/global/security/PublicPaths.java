@@ -19,7 +19,7 @@ public final class PublicPaths {
             // 인증
             entry(HttpMethod.POST, "/api/auth/signup"),
             entry(HttpMethod.POST, "/api/auth/login"),
-            entry(HttpMethod.POST, "/api/auth/refresh"), // 재발급 API 는 후속 구현 예정
+            entry(HttpMethod.POST, "/api/auth/refresh"), // 액세스 토큰 대신 refreshToken 쿠키로 인증한다
             entry(HttpMethod.GET, "/api/members/availability"),
             // 서버 상태·기본 페이지
             entry(HttpMethod.GET, "/api/health"),
