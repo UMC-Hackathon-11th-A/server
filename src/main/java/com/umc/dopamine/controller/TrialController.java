@@ -24,15 +24,21 @@ public class TrialController {
 
     private final TrialQueryService trialQueryService;
 
-    @Operation(summary = "카테고리별 재판 목록 조회",
-            description = "카테고리의 재판 카드를 정렬해서 반환한다. sort는 popular(인기순, 기본), latest(최신순).")
+    @Operation(summary = "재판 목록 조회·검색",
+            description = "keyword가 없으면 카테고리별 목록(categoryId 필수, sort는 popular(기본)/latest)을, "
+                    + "keyword가 있으면 제목 검색(최신순, categoryId는 선택)을 반환한다.")
     @GetMapping
     public ApiResponse<PageResponse<TrialCardResponse>> getTrials(
             @LoginMember AuthMember loginMember,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        if (keyword != null) {
+            return ApiResponse.ok(trialQueryService.searchTrials(
+                    keyword, categoryId, page, size, loginMember.memberId()));
+        }
         if (categoryId == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "categoryId 또는 keyword가 필요합니다.");
         }
