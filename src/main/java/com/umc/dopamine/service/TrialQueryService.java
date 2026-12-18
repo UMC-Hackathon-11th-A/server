@@ -1,13 +1,16 @@
 package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.TrialCardResponse;
+import com.umc.dopamine.dto.TrialDetailResponse;
 import com.umc.dopamine.entity.Trial;
+import com.umc.dopamine.entity.VoteId;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.PageResponse;
 import com.umc.dopamine.repository.CategoryRepository;
 import com.umc.dopamine.repository.OpinionRepository;
 import com.umc.dopamine.repository.TrialRepository;
+import com.umc.dopamine.repository.TrialOptionRepository;
 import com.umc.dopamine.repository.VoteRepository;
 import com.umc.dopamine.repository.projection.OptionVoteCount;
 import com.umc.dopamine.repository.projection.TrialCount;
@@ -34,9 +37,37 @@ public class TrialQueryService {
 
     private final CategoryRepository categoryRepository;
     private final TrialRepository trialRepository;
+    private final TrialOptionRepository trialOptionRepository;
     private final VoteRepository voteRepository;
     private final OpinionRepository opinionRepository;
     private final PopularityScoreCalculator popularityScoreCalculator;
+
+    @Transactional(readOnly = true)
+    public TrialDetailResponse getTrialDetail(Long trialId, Long memberId) {
+        Trial trial = trialRepository.findById(trialId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRIAL_NOT_FOUND));
+        Long myOptionId = voteRepository.findById(new VoteId(trialId, memberId))
+                .map(vote -> vote.getOptionId())
+                .orElse(null);
+        Map<Long, Long> optionVoteCounts = new HashMap<>();
+        for (OptionVoteCount row : voteRepository.countByOption(List.of(trialId))) {
+            optionVoteCounts.put(row.getOptionId(), row.getCount());
+        }
+        long voteCount = optionVoteCounts.values().stream().mapToLong(Long::longValue).sum();
+        boolean voted = myOptionId != null;
+        List<TrialDetailResponse.Option> options = trialOptionRepository
+                .findByTrial_IdOrderByDisplayOrderAsc(trialId).stream()
+                .map(option -> {
+                    Long count = voted ? optionVoteCounts.getOrDefault(option.getId(), 0L) : null;
+                    Double ratio = voted ? Math.round(count * 1000.0 / voteCount) / 10.0 : null;
+                    return new TrialDetailResponse.Option(
+                            option.getId(), option.getLabel(), option.getDisplayOrder(), count, ratio);
+                })
+                .toList();
+        return new TrialDetailResponse(
+                trial.getId(), trial.getTitle(), trial.getCategory().getId(), trial.getCategory().getName(),
+                voteCount, voted, trial.getBody(), myOptionId, options);
+    }
 
     /**
      * 전체 카테고리의 재판을 인기순으로 정렬하고 상위 재판만 카드로 변환한다.
