@@ -44,6 +44,10 @@ public class Trial {
             columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
+    // 상세를 열 때마다 1씩 올린다. 증가는 TrialRepository.incrementViewCount가 DB에서 한 번에 처리한다.
+    @Column(name = "view_count", nullable = false, columnDefinition = "BIGINT UNSIGNED DEFAULT 0")
+    private long viewCount;
+
     public Trial(Long authorId, Category category, String title, String body) {
         this.authorId = authorId;
         this.category = category;

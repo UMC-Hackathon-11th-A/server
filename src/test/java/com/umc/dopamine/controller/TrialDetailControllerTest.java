@@ -54,6 +54,20 @@ class TrialDetailControllerTest {
     }
 
     @Test
+    void 작성자_닉네임은_가려서_보이고_상세를_열_때마다_조회수가_1씩_오른다() throws Exception {
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorNickname").value("상**"))
+                .andExpect(jsonPath("$.data.viewCount").value(1));
+
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.viewCount").value(2));
+    }
+
+    @Test
     void 투표_전에는_본문과_전체_투표수는_보이고_선택지별_결과는_null이다() throws Exception {
         vote(101L, first);
         vote(102L, first);

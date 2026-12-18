@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +31,11 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
     List<Trial> findAllByCategoryId(@Param("categoryId") Long categoryId);
 
     long countByAuthorId(Long authorId);
+
+    /** 조회수를 1 올리고 바뀐 행 수를 돌려준다. 0이면 없는 재판이다. 동시에 열어도 빠지지 않도록 DB에서 더한다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Trial t set t.viewCount = t.viewCount + 1 where t.id = :trialId")
+    int incrementViewCount(@Param("trialId") Long trialId);
 
     @Query("""
             select t from Trial t join fetch t.category

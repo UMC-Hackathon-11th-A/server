@@ -14,6 +14,9 @@ public record TrialCardResponse(
         @Schema(description = "카테고리 이름", example = "연애")
         String categoryName,
 
+        @Schema(description = "작성자 닉네임(첫 글자만 남기고 가림). 탈퇴한 회원이면 '탈퇴한 회원'", example = "판**")
+        String authorNickname,
+
         @Schema(description = "재판 질문", example = "카톡 읽씹 3시간, 이별 사유 된다?")
         String title,
 
@@ -25,6 +28,9 @@ public record TrialCardResponse(
 
         @Schema(description = "의견 수(삭제된 의견 제외)", example = "402")
         long opinionCount,
+
+        @Schema(description = "조회수(상세를 연 횟수)", example = "5120")
+        long viewCount,
 
         @Schema(description = "내가 이미 투표했는지", example = "false")
         boolean voted,

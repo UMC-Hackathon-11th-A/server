@@ -2,12 +2,14 @@ package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.TrialCardResponse;
 import com.umc.dopamine.dto.TrialDetailResponse;
+import com.umc.dopamine.entity.Member;
 import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.entity.VoteId;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.PageResponse;
 import com.umc.dopamine.repository.CategoryRepository;
+import com.umc.dopamine.repository.MemberRepository;
 import com.umc.dopamine.repository.OpinionRepository;
 import com.umc.dopamine.repository.TrialRepository;
 import com.umc.dopamine.repository.TrialOptionRepository;
@@ -26,7 +28,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 재판 카드 목록 조회. 투표 수·의견 수는 ERD에 집계 컬럼이 없어 votes·opinions에서 계산한다. */
+/** 재판 카드·상세 조회. 투표 수·의견 수는 ERD에 집계 컬럼이 없어 votes·opinions에서 계산한다. */
 @Service
 @RequiredArgsConstructor
 public class TrialQueryService {
@@ -35,16 +37,23 @@ public class TrialQueryService {
     private static final int MAX_HOT_TRIALS_SIZE = 20;
     private static final int KEYWORD_MAX_LENGTH = 40;
     private static final int CONTENT_PREVIEW_LENGTH = 100;
+    private static final String WITHDRAWN_AUTHOR = "탈퇴한 회원";
+    private static final String MASK = "*";
 
     private final CategoryRepository categoryRepository;
     private final TrialRepository trialRepository;
     private final TrialOptionRepository trialOptionRepository;
     private final VoteRepository voteRepository;
     private final OpinionRepository opinionRepository;
+    private final MemberRepository memberRepository;
     private final PopularityScoreCalculator popularityScoreCalculator;
 
-    @Transactional(readOnly = true)
+    /** 상세를 열 때마다 조회수를 1 올리고, 올린 값을 응답에 담는다. */
+    @Transactional
     public TrialDetailResponse getTrialDetail(Long trialId, Long memberId) {
+        if (trialRepository.incrementViewCount(trialId) == 0) {
+            throw new BusinessException(ErrorCode.TRIAL_NOT_FOUND);
+        }
         Trial trial = trialRepository.findById(trialId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TRIAL_NOT_FOUND));
         Long myOptionId = voteRepository.findById(new VoteId(trialId, memberId))
@@ -67,7 +76,8 @@ public class TrialQueryService {
                 .toList();
         return new TrialDetailResponse(
                 trial.getId(), trial.getTitle(), trial.getCategory().getId(), trial.getCategory().getName(),
-                voteCount, voted, trial.getBody(), myOptionId, options);
+                authorNicknames(List.of(trial)).get(trial.getAuthorId()),
+                voteCount, trial.getViewCount(), voted, trial.getBody(), myOptionId, options);
     }
 
     /**
@@ -200,12 +210,42 @@ public class TrialQueryService {
         Map<Long, Long> voteCounts = sumVoteCounts(voteRepository.countByOption(trialIds));
         Map<Long, Long> opinionCounts = toCountMap(opinionRepository.countByTrial(trialIds));
         Set<Long> votedTrialIds = new HashSet<>(voteRepository.findVotedTrialIds(memberId, trialIds));
+        Map<Long, String> nicknames = authorNicknames(trials);
         return trials.stream()
                 .map(trial -> toCard(trial,
+                        nicknames.get(trial.getAuthorId()),
                         voteCounts.getOrDefault(trial.getId(), 0L),
                         opinionCounts.getOrDefault(trial.getId(), 0L),
                         votedTrialIds.contains(trial.getId())))
                 .toList();
+    }
+
+    /** 작성자 번호별로 가린 닉네임을 만든다. 탈퇴했거나 찾을 수 없는 회원은 '탈퇴한 회원'이다. */
+    private Map<Long, String> authorNicknames(List<Trial> trials) {
+        Set<Long> authorIds = new HashSet<>();
+        for (Trial trial : trials) {
+            authorIds.add(trial.getAuthorId());
+        }
+        Map<Long, String> result = new HashMap<>();
+        for (Long authorId : authorIds) {
+            result.put(authorId, WITHDRAWN_AUTHOR);
+        }
+        for (Member member : memberRepository.findAllById(authorIds)) {
+            if (!member.isDeleted()) {
+                result.put(member.getId(), maskNickname(member.getNickname()));
+            }
+        }
+        return result;
+    }
+
+    /** 첫 글자만 남기고 나머지 글자 수만큼 *로 바꾼다. (판도라 → 판**) */
+    static String maskNickname(String nickname) {
+        int length = nickname.codePointCount(0, nickname.length());
+        if (length <= 1) {
+            return nickname;
+        }
+        int firstEnd = nickname.offsetByCodePoints(0, 1);
+        return nickname.substring(0, firstEnd) + MASK.repeat(length - 1);
     }
 
     private Map<Long, Long> sumVoteCounts(List<OptionVoteCount> rows) {
@@ -239,15 +279,18 @@ public class TrialQueryService {
         };
     }
 
-    private TrialCardResponse toCard(Trial trial, long voteCount, long opinionCount, boolean voted) {
+    private TrialCardResponse toCard(
+            Trial trial, String authorNickname, long voteCount, long opinionCount, boolean voted) {
         return new TrialCardResponse(
                 trial.getId(),
                 trial.getCategory().getId(),
                 trial.getCategory().getName(),
+                authorNickname,
                 trial.getTitle(),
                 preview(trial.getBody()),
                 voteCount,
                 opinionCount,
+                trial.getViewCount(),
                 voted,
                 trial.getCreatedAt());
     }

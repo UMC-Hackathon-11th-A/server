@@ -160,6 +160,29 @@ class TrialListControllerTest {
     }
 
     @Test
+    void 카드에_가린_작성자_닉네임과_조회수가_담긴다() throws Exception {
+        trialRepository.incrementViewCount(first.getId());
+        trialRepository.incrementViewCount(first.getId());
+
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("categoryId", category.getId().toString()).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[2].trialId").value(first.getId()))
+                .andExpect(jsonPath("$.data.content[2].authorNickname").value("목**"))
+                .andExpect(jsonPath("$.data.content[2].viewCount").value(2))
+                .andExpect(jsonPath("$.data.content[0].viewCount").value(0));
+    }
+
+    @Test
+    void 작성자를_찾을_수_없으면_탈퇴한_회원으로_내려간다() throws Exception {
+        trialRepository.save(new Trial(999_999L, category, "주인 없는 재판", "본문은 열 글자 이상입니다."));
+
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("categoryId", category.getId().toString()).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("주인 없는 재판"))
+                .andExpect(jsonPath("$.data.content[0].authorNickname").value("탈퇴한 회원"));
+    }
+
+    @Test
     void 본문은_앞부분만_미리보기로_내려간다() throws Exception {
         trialRepository.save(new Trial(meId, category, "긴 본문 재판", "가".repeat(150)));
 
