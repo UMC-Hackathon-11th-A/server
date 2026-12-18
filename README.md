@@ -95,6 +95,11 @@ DB_PASSWORD=
 
 # JWT
 JWT_SECRET=
+
+# 운영 크로스 사이트 설정 (로컬은 비워 두면 기본값 사용)
+CORS_ALLOWED_ORIGINS=
+REFRESH_COOKIE_SAME_SITE=Lax
+REFRESH_COOKIE_SECURE=true
 ```
 
 | 변수 | 설명 |
@@ -105,8 +110,13 @@ JWT_SECRET=
 | `DB_USERNAME` | MySQL 사용자 이름 |
 | `DB_PASSWORD` | MySQL 비밀번호 |
 | `JWT_SECRET` | JWT 토큰 서명 키 (HS256 기준 32바이트 이상의 임의 문자열) |
+| `CORS_ALLOWED_ORIGINS` | 브라우저에서 API 를 직접 호출할 프론트 Origin, 쉼표로 구분 (예: `https://app.example.com`). 비어 있으면 CORS 를 쓰지 않음(기본값, 로컬은 Vite 프록시 사용). 쿠키를 함께 보내므로 `*` 와 끝의 `/` 는 쓸 수 없음 |
+| `REFRESH_COOKIE_SAME_SITE` | 리프레시 토큰 쿠키 SameSite: `Lax`(기본값) / `Strict` / `None`. 프론트와 API 가 다른 사이트면 `None` 이 필요하고, 이때 `REFRESH_COOKIE_SECURE` 는 `true` 여야 함(아니면 서버가 시작되지 않음) |
+| `REFRESH_COOKIE_SECURE` | 리프레시 토큰 쿠키 Secure 여부: `true`(기본값). 로컬 http 에서 브라우저로 쿠키를 확인할 때만 `false` |
 
 > 실제 값을 담은 `.env` 파일은 `.gitignore`에 등록되어 있으므로 저장소에 올리지 않습니다.
+
+> 운영처럼 프론트(예: Vercel)와 API 도메인이 다르면 `CORS_ALLOWED_ORIGINS` 에 프론트 Origin 을, `REFRESH_COOKIE_SAME_SITE=None` 을 설정하고 API 를 HTTPS 로 제공해야 합니다. 서버는 nginx 같은 프록시 뒤에서 `X-Forwarded-*` 헤더로 원래 스킴(HTTPS)을 인식합니다(`server.forward-headers-strategy: framework`).
 
 ## 폴더 구조
 
