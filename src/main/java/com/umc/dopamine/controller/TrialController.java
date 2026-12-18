@@ -34,7 +34,7 @@ public class TrialController {
     private final TrialService trialService;
     private final TrialQueryService trialQueryService;
 
-    @Operation(summary = "재판 작성", description = "카테고리, 제목, 본문, 선택지 목록(최소 2개)으로 재판을 등록한다.")
+    @Operation(summary = "재판 작성", description = "카테고리, 제목, 본문, 선택지 목록(2~4개)으로 재판을 등록한다.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TrialCreateResponse> createTrial(

@@ -63,9 +63,13 @@ public class TrialService {
         }
     }
 
-    /** 선택지 이름을 다듬어 순서대로 돌려준다. 2개 미만이거나 이름이 비었거나 길거나 겹치면 예외를 던진다. */
+    /**
+     * 선택지의 개수와 이름을 검증하고 입력 순서대로 반환한다.
+     *
+     * @author 최준혁
+     */
     private List<String> validateOptions(List<OptionRequest> options) {
-        if (options == null || options.size() < OPTIONS_MIN_COUNT) {
+        if (options == null || options.size() < OPTIONS_MIN_COUNT || options.size() > TrialOption.MAX_PER_TRIAL) {
             throw new BusinessException(ErrorCode.TRIAL_OPTIONS_INVALID);
         }
         List<String> labels = new ArrayList<>();
