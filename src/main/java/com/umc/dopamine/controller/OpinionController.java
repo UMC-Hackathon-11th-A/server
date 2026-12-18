@@ -1,4 +1,37 @@
 package com.umc.dopamine.controller;
 
+import com.umc.dopamine.dto.OpinionListItem;
+import com.umc.dopamine.global.response.ApiResponse;
+import com.umc.dopamine.global.response.PageResponse;
+import com.umc.dopamine.global.security.AuthMember;
+import com.umc.dopamine.global.security.LoginMember;
+import com.umc.dopamine.service.OpinionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Opinion")
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
 public class OpinionController {
+
+    private final OpinionService opinionService;
+
+    @Operation(summary = "의견 목록 조회", description = "해당 재판에 투표한 회원이 의견을 선택지별로 필터링하고 정렬해 조회합니다.")
+    @GetMapping("/trials/{trialId}/opinions")
+    public ApiResponse<PageResponse<OpinionListItem>> getOpinions(
+            @LoginMember AuthMember loginMember,
+            @PathVariable Long trialId,
+            @RequestParam(name = "sort", defaultValue = "recommended") String sort,
+            @RequestParam(name = "optionId", required = false) Long optionId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        return ApiResponse.ok(opinionService.getOpinions(loginMember.memberId(), trialId, sort, optionId, page, size));
+    }
 }
