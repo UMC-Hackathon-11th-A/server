@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +50,26 @@ public class TrialQueryService {
         }
         List<Trial> rankedTrials = sortTrials(trialRepository.findAllWithCategory(), TrialSort.POPULAR);
         return toCards(rankedTrials.subList(0, Math.min(size, rankedTrials.size())), memberId);
+    }
+
+    /**
+     * 현재 회원이 작성한 재판을 최신순으로 한 페이지씩 조회한다.
+     *
+     * @author 최준혁
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<TrialCardResponse> getMyTrials(Long memberId, int page, int size) {
+        validatePaging(page, size);
+        PageRequest pageRequest = PageRequest.of(page, size);
+        long offset = pageRequest.getOffset();
+        long totalElements = trialRepository.countByAuthorId(memberId);
+        if (offset >= totalElements) {
+            return new PageResponse<>(List.of(), page, size, totalElements, false);
+        }
+
+        List<Trial> trials = trialRepository.findLatestByAuthorId(memberId, pageRequest);
+        List<TrialCardResponse> cards = toCards(trials, memberId);
+        return new PageResponse<>(cards, page, size, totalElements, offset + cards.size() < totalElements);
     }
 
     /**
