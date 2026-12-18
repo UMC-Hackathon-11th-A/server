@@ -1,5 +1,8 @@
 package com.umc.dopamine.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +12,7 @@ import com.umc.dopamine.entity.Member;
 import com.umc.dopamine.global.security.JwtTokenProvider;
 import com.umc.dopamine.repository.AuthSessionRepository;
 import com.umc.dopamine.repository.MemberRepository;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -32,6 +36,7 @@ class OpinionListApiIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
     @Autowired private MemberRepository members;
     @Autowired private AuthSessionRepository sessions;
     @Autowired private JwtTokenProvider tokens;
@@ -114,6 +119,49 @@ class OpinionListApiIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("VOTE_REQUIRED"))
                 .andExpect(jsonPath("$.message").value("투표한 뒤에 의견을 볼 수 있습니다."));
+    }
+
+    @Test
+    void deletesOwnOpinionKeepingLikesAndExcludingItFromTheList() throws Exception {
+        insertOpinion(70, viewerId, 1, false, 1);
+        insertOpinion(71, authorId, 2, false, 0);
+
+        mockMvc.perform(delete("/api/opinions/{opinionId}", 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.message").value("의견이 삭제되었습니다."))
+                .andExpect(jsonPath("$.data").value(nullValue()));
+
+        entityManager.flush();
+        assertThat(jdbc.queryForObject(
+                "SELECT deleted_at FROM opinions WHERE opinion_id = 70", LocalDateTime.class)).isNotNull();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM opinion_likes WHERE opinion_id = 70 AND cancelled_at IS NULL", Long.class))
+                .isEqualTo(1L);
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].opinionId").value(71));
+
+        mockMvc.perform(delete("/api/opinions/{opinionId}", 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
+    }
+
+    @Test
+    void rejectsDeletionWithoutLoginOrOwnershipAndForMissingOpinion() throws Exception {
+        insertOpinion(70, authorId, 1, false, 0);
+
+        mockMvc.perform(delete("/api/opinions/{opinionId}", 70))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(delete("/api/opinions/{opinionId}", 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("본인이 쓴 의견만 삭제할 수 있습니다."));
+        mockMvc.perform(delete("/api/opinions/{opinionId}", 999).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
     }
 
     private void insertOpinion(long id, long author, int minute, boolean deleted, int likeCount) {

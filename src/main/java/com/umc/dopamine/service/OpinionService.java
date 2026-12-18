@@ -2,14 +2,18 @@ package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.MyOpinionItem;
 import com.umc.dopamine.dto.OpinionListItem;
+import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.entity.VoteId;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.PageResponse;
 import com.umc.dopamine.repository.OpinionQueryRepository;
+import com.umc.dopamine.repository.OpinionRepository;
 import com.umc.dopamine.repository.TrialOptionRepository;
 import com.umc.dopamine.repository.TrialRepository;
 import com.umc.dopamine.repository.VoteRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +30,19 @@ public class OpinionService {
     private final TrialOptionRepository trialOptionRepository;
     private final VoteRepository voteRepository;
     private final OpinionQueryRepository opinionQueryRepository;
+    private final OpinionRepository opinionRepository;
+    private final Clock clock;
+
+    @Transactional
+    public void deleteOpinion(Long memberId, Long opinionId) {
+        Opinion opinion = opinionRepository.findByIdForUpdate(opinionId)
+                .filter(found -> found.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
+        if (!opinion.getAuthorId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "본인이 쓴 의견만 삭제할 수 있습니다.");
+        }
+        opinion.delete(LocalDateTime.now(clock));
+    }
 
     public PageResponse<OpinionListItem> getOpinions(
             Long memberId, Long trialId, String sort, Long optionId, int page, int size) {
