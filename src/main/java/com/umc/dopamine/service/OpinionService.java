@@ -3,6 +3,8 @@ package com.umc.dopamine.service;
 import com.umc.dopamine.dto.MyOpinionItem;
 import com.umc.dopamine.dto.OpinionLikeResponse;
 import com.umc.dopamine.dto.OpinionListItem;
+import com.umc.dopamine.dto.OpinionListResponse;
+import com.umc.dopamine.dto.OpinionListResponse.OptionOpinionCount;
 import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.entity.OpinionLike;
 import com.umc.dopamine.entity.OpinionLikeId;
@@ -19,6 +21,7 @@ import com.umc.dopamine.repository.VoteRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,8 +79,12 @@ public class OpinionService {
         opinion.delete(LocalDateTime.now(clock));
     }
 
-    public PageResponse<OpinionListItem> getOpinions(
-            Long memberId, Long trialId, String sort, Long optionId, int page, int size) {
+    /**
+     * 재판의 원댓글과 답글을 조회한다. parentOpinionId가 있으면 그 원댓글의 답글만 돌려준다.
+     * 필터 칩에 쓰는 전체·선택지별 의견 수는 필터와 관계없이 재판 전체 기준으로 함께 내려준다.
+     */
+    public OpinionListResponse getOpinions(Long memberId, Long trialId, String sort, Long optionId,
+            Long parentOpinionId, int page, int size) {
         validatePaging(page, size);
         boolean latestFirst = switch (sort) {
             case "recommended" -> false;
@@ -95,13 +102,36 @@ public class OpinionService {
                     .filter(option -> trialId.equals(option.getTrial().getId()))
                     .orElseThrow(() -> new BusinessException(ErrorCode.OPTION_NOT_IN_TRIAL));
         }
+        if (parentOpinionId != null) {
+            validateParent(trialId, parentOpinionId);
+        }
 
         long offset = (long) page * size;
-        long totalElements = opinionQueryRepository.countByTrial(trialId, optionId);
+        long totalElements = opinionQueryRepository.countByTrial(trialId, optionId, parentOpinionId);
         List<OpinionListItem> content = offset >= totalElements
                 ? List.of()
-                : opinionQueryRepository.findPage(trialId, optionId, memberId, latestFirst, size, offset);
-        return new PageResponse<>(content, page, size, totalElements, offset + size < totalElements);
+                : opinionQueryRepository.findPage(
+                        trialId, optionId, parentOpinionId, memberId, latestFirst, size, offset);
+        return new OpinionListResponse(content, page, size, totalElements, offset + size < totalElements,
+                opinionQueryRepository.countByTrial(trialId, null, null), countByOption(trialId));
+    }
+
+    /** 표시 순서대로 모든 선택지의 의견 수를 돌려준다. 의견이 없는 선택지는 0이다. */
+    private List<OptionOpinionCount> countByOption(Long trialId) {
+        Map<Long, Long> counts = opinionQueryRepository.countByOption(trialId);
+        return trialOptionRepository.findByTrial_IdOrderByDisplayOrderAsc(trialId).stream()
+                .map(option -> new OptionOpinionCount(option.getId(), counts.getOrDefault(option.getId(), 0L)))
+                .toList();
+    }
+
+    /** 답글 목록의 부모는 삭제되지 않은 같은 재판의 원댓글이어야 한다. */
+    private void validateParent(Long trialId, Long parentOpinionId) {
+        Opinion parent = opinionRepository.findById(parentOpinionId)
+                .filter(found -> found.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
+        if (!parent.getTrialId().equals(trialId) || parent.isReply()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "부모 의견은 같은 재판의 원댓글이어야 합니다.");
+        }
     }
 
     /**

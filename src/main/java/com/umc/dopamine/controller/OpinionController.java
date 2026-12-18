@@ -1,9 +1,8 @@
 package com.umc.dopamine.controller;
 
 import com.umc.dopamine.dto.OpinionLikeResponse;
-import com.umc.dopamine.dto.OpinionListItem;
+import com.umc.dopamine.dto.OpinionListResponse;
 import com.umc.dopamine.global.response.ApiResponse;
-import com.umc.dopamine.global.response.PageResponse;
 import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.LoginMember;
 import com.umc.dopamine.service.OpinionService;
@@ -47,15 +46,18 @@ public class OpinionController {
         return ApiResponse.ok("의견이 삭제되었습니다.", null);
     }
 
-    @Operation(summary = "의견 목록 조회", description = "해당 재판에 투표한 회원이 의견을 선택지별로 필터링하고 정렬해 조회합니다.")
+    @Operation(summary = "의견 목록 조회", description = "해당 재판에 투표한 회원이 원댓글과 답글을 선택지별로 필터링하고 정렬해 조회합니다. "
+            + "parentOpinionId를 보내면 그 원댓글의 답글만 조회합니다. 필터 칩용 전체·선택지별 의견 수를 함께 내려줍니다.")
     @GetMapping("/trials/{trialId}/opinions")
-    public ApiResponse<PageResponse<OpinionListItem>> getOpinions(
+    public ApiResponse<OpinionListResponse> getOpinions(
             @LoginMember AuthMember loginMember,
             @PathVariable Long trialId,
             @RequestParam(name = "sort", defaultValue = "recommended") String sort,
             @RequestParam(name = "optionId", required = false) Long optionId,
+            @RequestParam(name = "parentOpinionId", required = false) Long parentOpinionId,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "20") int size) {
-        return ApiResponse.ok(opinionService.getOpinions(loginMember.memberId(), trialId, sort, optionId, page, size));
+        return ApiResponse.ok(opinionService.getOpinions(
+                loginMember.memberId(), trialId, sort, optionId, parentOpinionId, page, size));
     }
 }
