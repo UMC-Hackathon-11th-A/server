@@ -95,6 +95,24 @@ class TrialCreateControllerTest {
     }
 
     @Test
+    void 선택지가_3개면_TRIAL_OPTIONS_INVALID이고_재판을_저장하지_않는다() throws Exception {
+        long before = trialRepository.count();
+
+        requestCreate("""
+                {
+                  "categoryId": %d,
+                  "title": "%s",
+                  "body": "%s",
+                  "options": [{"label": "A"}, {"label": "B"}, {"label": "C"}]
+                }
+                """.formatted(categoryId, VALID_TITLE, VALID_CONTENT))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TRIAL_OPTIONS_INVALID"));
+
+        assertThat(trialRepository.count()).isEqualTo(before);
+    }
+
+    @Test
     void 선택지_이름이_겹치면_TRIAL_OPTIONS_INVALID() throws Exception {
         requestCreate("{\"categoryId\":" + categoryId + ",\"title\":\"" + VALID_TITLE + "\",\"body\":\"" + VALID_CONTENT + "\","
                 + "\"options\":[{\"label\":\"A\"},{\"label\":\" A \"}]}")

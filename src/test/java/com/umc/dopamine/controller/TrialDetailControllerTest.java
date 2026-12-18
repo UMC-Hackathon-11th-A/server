@@ -40,7 +40,6 @@ class TrialDetailControllerTest {
     private Trial trial;
     private TrialOption first;
     private TrialOption second;
-    private TrialOption third;
     private String body;
 
     @BeforeEach
@@ -50,9 +49,8 @@ class TrialDetailControllerTest {
         body = "긴 본문입니다. ".repeat(20);
         trial = trialRepository.save(new Trial(me.memberId(), category, "상세 조회 재판", body));
         // 저장 순서와 표시 순서를 다르게 만들어 정렬을 검증한다.
-        third = trialOptionRepository.save(new TrialOption(trial, "세 번째", 3));
-        first = trialOptionRepository.save(new TrialOption(trial, "첫 번째", 1));
         second = trialOptionRepository.save(new TrialOption(trial, "두 번째", 2));
+        first = trialOptionRepository.save(new TrialOption(trial, "첫 번째", 1));
     }
 
     @Test
@@ -73,18 +71,15 @@ class TrialDetailControllerTest {
                 .andExpect(jsonPath("$.data.voteCount").value(2))
                 .andExpect(jsonPath("$.data.voted").value(false))
                 .andExpect(jsonPath("$.data.myOptionId").value(nullValue()))
-                .andExpect(jsonPath("$.data.options.length()").value(3))
+                .andExpect(jsonPath("$.data.options.length()").value(2))
                 .andExpect(jsonPath("$.data.options[0].optionId").value(first.getId()))
                 .andExpect(jsonPath("$.data.options[0].label").value("첫 번째"))
                 .andExpect(jsonPath("$.data.options[0].displayOrder").value(1))
                 .andExpect(jsonPath("$.data.options[1].optionId").value(second.getId()))
-                .andExpect(jsonPath("$.data.options[2].optionId").value(third.getId()))
                 .andExpect(jsonPath("$.data.options[0].voteCount").value(nullValue()))
                 .andExpect(jsonPath("$.data.options[0].voteRatio").value(nullValue()))
                 .andExpect(jsonPath("$.data.options[1].voteCount").value(nullValue()))
-                .andExpect(jsonPath("$.data.options[1].voteRatio").value(nullValue()))
-                .andExpect(jsonPath("$.data.options[2].voteCount").value(nullValue()))
-                .andExpect(jsonPath("$.data.options[2].voteRatio").value(nullValue()));
+                .andExpect(jsonPath("$.data.options[1].voteRatio").value(nullValue()));
     }
 
     @Test
@@ -103,9 +98,7 @@ class TrialDetailControllerTest {
                 .andExpect(jsonPath("$.data.options[0].voteCount").value(2))
                 .andExpect(jsonPath("$.data.options[0].voteRatio").value(66.7))
                 .andExpect(jsonPath("$.data.options[1].voteCount").value(1))
-                .andExpect(jsonPath("$.data.options[1].voteRatio").value(33.3))
-                .andExpect(jsonPath("$.data.options[2].voteCount").value(0))
-                .andExpect(jsonPath("$.data.options[2].voteRatio").value(0.0));
+                .andExpect(jsonPath("$.data.options[1].voteRatio").value(33.3));
     }
 
     @Test

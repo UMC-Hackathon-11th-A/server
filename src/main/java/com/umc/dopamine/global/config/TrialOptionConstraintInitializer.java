@@ -1,6 +1,7 @@
 package com.umc.dopamine.global.config;
 
 import com.umc.dopamine.entity.TrialOption;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -17,8 +18,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TrialOptionConstraintInitializer implements ApplicationRunner {
 
-    private static final String ADD_ORDER_CHECK = "ALTER TABLE trial_options ADD CONSTRAINT %s CHECK (%s)"
-            .formatted(TrialOption.ORDER_CHECK_NAME, TrialOption.ORDER_CHECK);
+    private static final String ADD_ORDER_CHECK = "ALTER TABLE trial_options ADD CONSTRAINT %s CHECK (%s)";
 
     private final JdbcClient jdbcClient;
 
@@ -29,7 +29,7 @@ public class TrialOptionConstraintInitializer implements ApplicationRunner {
         }
 
         try {
-            jdbcClient.sql(ADD_ORDER_CHECK).update();
+            jdbcClient.sql(ADD_ORDER_CHECK.formatted(TrialOption.ORDER_CHECK_NAME, getOrderCheck())).update();
         } catch (DataAccessException exception) {
             if (hasOrderCheck()) {
                 return;
@@ -40,6 +40,27 @@ public class TrialOptionConstraintInitializer implements ApplicationRunner {
         if (!hasOrderCheck()) {
             throw new IllegalStateException("재판 선택지 표시 순서 제약이 DB에서 활성화되지 않았습니다.");
         }
+    }
+
+    /**
+     * 이미 저장된 추가 선택지의 재판 번호와 순서를 예외로 두어 기존 투표와 연결을 보존한다.
+     *
+     * @author 최준혁
+     */
+    private String getOrderCheck() {
+        List<String> existingSlots = jdbcClient.sql("""
+                        SELECT trial_id, display_order
+                        FROM trial_options
+                        WHERE display_order > :requiredCount
+                        ORDER BY trial_id, display_order
+                        """)
+                .param("requiredCount", TrialOption.REQUIRED_COUNT)
+                .query((rs, rowNumber) -> "(trial_id = " + rs.getLong("trial_id")
+                        + " AND display_order = " + rs.getInt("display_order") + ")")
+                .list();
+        return existingSlots.isEmpty()
+                ? TrialOption.ORDER_CHECK
+                : TrialOption.ORDER_CHECK + " OR " + String.join(" OR ", existingSlots);
     }
 
     private boolean hasOrderCheck() {
