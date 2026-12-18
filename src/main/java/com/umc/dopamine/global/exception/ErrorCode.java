@@ -22,6 +22,7 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다."),
     TRIAL_NOT_FOUND(HttpStatus.NOT_FOUND, "재판을 찾을 수 없습니다."),
     OPTION_NOT_IN_TRIAL(HttpStatus.BAD_REQUEST, "이 재판의 선택지가 아닙니다."),
+    ALREADY_VOTED(HttpStatus.CONFLICT, "이미 투표한 재판입니다."),
     VOTE_REQUIRED(HttpStatus.FORBIDDEN, "투표한 뒤에 의견을 쓸 수 있습니다."),
     OPINION_NOT_FOUND(HttpStatus.NOT_FOUND, "의견을 찾을 수 없습니다."),
 
