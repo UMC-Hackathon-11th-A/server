@@ -1,4 +1,4 @@
 package com.umc.dopamine.dto;
 
-public class VoteRequest {
+public record VoteRequest(Long optionId) {
 }
