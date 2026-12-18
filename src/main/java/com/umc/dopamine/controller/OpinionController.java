@@ -1,5 +1,6 @@
 package com.umc.dopamine.controller;
 
+import com.umc.dopamine.dto.OpinionLikeResponse;
 import com.umc.dopamine.dto.OpinionListItem;
 import com.umc.dopamine.global.response.ApiResponse;
 import com.umc.dopamine.global.response.PageResponse;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,6 +25,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class OpinionController {
 
     private final OpinionService opinionService;
+
+    @Operation(summary = "의견 좋아요 등록")
+    @PutMapping("/opinions/{opinionId}/like")
+    public ApiResponse<OpinionLikeResponse> likeOpinion(
+            @LoginMember AuthMember loginMember, @PathVariable Long opinionId) {
+        return ApiResponse.ok(opinionService.likeOpinion(loginMember.memberId(), opinionId));
+    }
+
+    @Operation(summary = "의견 좋아요 취소")
+    @DeleteMapping("/opinions/{opinionId}/like")
+    public ApiResponse<OpinionLikeResponse> cancelOpinionLike(
+            @LoginMember AuthMember loginMember, @PathVariable Long opinionId) {
+        return ApiResponse.ok(opinionService.cancelOpinionLike(loginMember.memberId(), opinionId));
+    }
 
     @Operation(summary = "의견 삭제", description = "작성자 본인이 작성한 의견을 삭제합니다.")
     @DeleteMapping("/opinions/{opinionId}")

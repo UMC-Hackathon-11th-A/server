@@ -14,6 +14,12 @@ public interface OpinionLikeRepository extends JpaRepository<OpinionLike, Opinio
 
     @Query("""
             select count(l) from OpinionLike l
+            where l.id.opinionId = :opinionId and l.cancelledAt is null
+            """)
+    long countActiveByOpinionId(@Param("opinionId") Long opinionId);
+
+    @Query("""
+            select count(l) from OpinionLike l
             where l.authorId = :memberId and l.cancelledAt is null
               and exists (
                   select 1 from Opinion o

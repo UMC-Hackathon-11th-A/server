@@ -44,4 +44,13 @@ public class OpinionLike {
         this.firstLikedAt = likedAt;
         this.likedAt = likedAt;
     }
+
+    public void cancel(LocalDateTime now) {
+        this.cancelledAt = now;
+    }
+
+    public void reactivate(LocalDateTime now) {
+        this.likedAt = now;
+        this.cancelledAt = null;
+    }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,7 @@ class OpinionListApiIntegrationTest {
 
     private static final long TRIAL_ID = 12L;
     private static final String PATH = "/api/trials/12/opinions";
+    private static final String LIKE_PATH = "/api/opinions/{opinionId}/like";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
@@ -162,6 +164,91 @@ class OpinionListApiIntegrationTest {
         mockMvc.perform(delete("/api/opinions/{opinionId}", 999).header(HttpHeaders.AUTHORIZATION, bearerToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
+    }
+
+    @Test
+    void likesCancelsAndReactivatesTheSameOpinionLike() throws Exception {
+        insertOpinion(70, authorId, 1, false, 1);
+
+        mockMvc.perform(delete(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(1))
+                .andExpect(jsonPath("$.data.liked").value(false));
+
+        mockMvc.perform(put(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.opinionId").value(70))
+                .andExpect(jsonPath("$.data.likeCount").value(2))
+                .andExpect(jsonPath("$.data.liked").value(true));
+        LocalDateTime firstLikedAt = jdbc.queryForObject(
+                "SELECT first_liked_at FROM opinion_likes WHERE opinion_id = 70 AND liker_id = ?",
+                LocalDateTime.class, viewerId);
+        assertThat(firstLikedAt).isNotNull();
+
+        mockMvc.perform(put(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(2));
+
+        mockMvc.perform(delete(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(1))
+                .andExpect(jsonPath("$.data.liked").value(false));
+        LocalDateTime cancelledAt = jdbc.queryForObject(
+                "SELECT cancelled_at FROM opinion_likes WHERE opinion_id = 70 AND liker_id = ?",
+                LocalDateTime.class, viewerId);
+        assertThat(cancelledAt).isNotNull();
+        mockMvc.perform(delete(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(1));
+        assertThat(jdbc.queryForObject(
+                "SELECT cancelled_at FROM opinion_likes WHERE opinion_id = 70 AND liker_id = ?",
+                LocalDateTime.class, viewerId)).isEqualTo(cancelledAt);
+
+        mockMvc.perform(put(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(2))
+                .andExpect(jsonPath("$.data.liked").value(true));
+        assertThat(jdbc.queryForObject(
+                "SELECT first_liked_at FROM opinion_likes WHERE opinion_id = 70 AND liker_id = ?",
+                LocalDateTime.class, viewerId)).isEqualTo(firstLikedAt);
+        assertThat(jdbc.queryForObject(
+                "SELECT cancelled_at FROM opinion_likes WHERE opinion_id = 70 AND liker_id = ?",
+                LocalDateTime.class, viewerId)).isNull();
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].likeCount").value(2))
+                .andExpect(jsonPath("$.data.content[0].liked").value(true));
+    }
+
+    @Test
+    void rejectsLikeForUnauthenticatedMembersNonVotersAndUnavailableOpinions() throws Exception {
+        insertOpinion(70, authorId, 1, false, 0);
+        insertOpinion(71, viewerId, 2, false, 0);
+        insertOpinion(72, authorId, 3, true, 0);
+
+        mockMvc.perform(put(LIKE_PATH, 70))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mockMvc.perform(delete(LIKE_PATH, 70))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(LIKE_PATH, 71).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SELF_LIKE_NOT_ALLOWED"));
+        mockMvc.perform(put(LIKE_PATH, 72).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
+        mockMvc.perform(delete(LIKE_PATH, 72).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
+
+        jdbc.update("DELETE FROM votes WHERE trial_id = ? AND voter_id = ?", TRIAL_ID, viewerId);
+        mockMvc.perform(put(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("VOTE_REQUIRED"));
+        mockMvc.perform(delete(LIKE_PATH, 70).header(HttpHeaders.AUTHORIZATION, bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.liked").value(false));
     }
 
     private void insertOpinion(long id, long author, int minute, boolean deleted, int likeCount) {
