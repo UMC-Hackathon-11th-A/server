@@ -81,6 +81,29 @@ public class TrialQueryService {
     }
 
     private List<TrialCardResponse> toSortedCards(List<Trial> trials, TrialSort sort, Long memberId) {
+        return toCards(sortTrials(trials, sort), memberId);
+    }
+
+    /**
+     * 인기 점수 또는 최신순 기준으로 재판을 정렬한다.
+     *
+     * @author 최준혁
+     */
+    private List<Trial> sortTrials(List<Trial> trials, TrialSort sort) {
+        Map<Long, Double> scores = sort == TrialSort.POPULAR
+                ? popularityScoreCalculator.calculate(trials.stream().map(Trial::getId).toList())
+                : Map.of();
+        return trials.stream()
+                .sorted(comparatorOf(sort, scores))
+                .toList();
+    }
+
+    /**
+     * 주어진 순서대로 재판 카드에 투표 수, 의견 수, 내 투표 여부를 채운다.
+     *
+     * @author 최준혁
+     */
+    private List<TrialCardResponse> toCards(List<Trial> trials, Long memberId) {
         if (trials.isEmpty()) {
             return List.of();
         }
@@ -88,12 +111,7 @@ public class TrialQueryService {
         Map<Long, Long> voteCounts = sumVoteCounts(voteRepository.countByOption(trialIds));
         Map<Long, Long> opinionCounts = toCountMap(opinionRepository.countByTrial(trialIds));
         Set<Long> votedTrialIds = new HashSet<>(voteRepository.findVotedTrialIds(memberId, trialIds));
-        Map<Long, Double> scores = sort == TrialSort.POPULAR
-                ? popularityScoreCalculator.calculate(trialIds)
-                : Map.of();
-
         return trials.stream()
-                .sorted(comparatorOf(sort, scores))
                 .map(trial -> toCard(trial,
                         voteCounts.getOrDefault(trial.getId(), 0L),
                         opinionCounts.getOrDefault(trial.getId(), 0L),
