@@ -43,4 +43,9 @@ public class FeaturedTitle {
         this.titleId = earnedTitle.getId().titleId();
         this.earnedTitle = earnedTitle;
     }
+
+    public void changeTitle(MemberTitle earnedTitle) {
+        this.titleId = earnedTitle.getId().titleId();
+        this.earnedTitle = earnedTitle;
+    }
 }
