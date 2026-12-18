@@ -1,12 +1,16 @@
 package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.MyOpinionItem;
+import com.umc.dopamine.dto.OpinionLikeResponse;
 import com.umc.dopamine.dto.OpinionListItem;
 import com.umc.dopamine.entity.Opinion;
+import com.umc.dopamine.entity.OpinionLike;
+import com.umc.dopamine.entity.OpinionLikeId;
 import com.umc.dopamine.entity.VoteId;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.PageResponse;
+import com.umc.dopamine.repository.OpinionLikeRepository;
 import com.umc.dopamine.repository.OpinionQueryRepository;
 import com.umc.dopamine.repository.OpinionRepository;
 import com.umc.dopamine.repository.TrialOptionRepository;
@@ -31,13 +35,41 @@ public class OpinionService {
     private final VoteRepository voteRepository;
     private final OpinionQueryRepository opinionQueryRepository;
     private final OpinionRepository opinionRepository;
+    private final OpinionLikeRepository opinionLikeRepository;
     private final Clock clock;
 
     @Transactional
+    public OpinionLikeResponse likeOpinion(Long memberId, Long opinionId) {
+        Opinion opinion = findActiveOpinionForUpdate(opinionId);
+        if (opinion.getAuthorId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.SELF_LIKE_NOT_ALLOWED);
+        }
+        if (!voteRepository.existsById(new VoteId(opinion.getTrialId(), memberId))) {
+            throw new BusinessException(ErrorCode.VOTE_REQUIRED, "투표한 뒤에 좋아요를 누를 수 있습니다.");
+        }
+
+        OpinionLike like = opinionLikeRepository.findById(new OpinionLikeId(opinionId, memberId)).orElse(null);
+        if (like == null) {
+            opinionLikeRepository.save(new OpinionLike(
+                    opinionId, memberId, opinion.getTrialId(), opinion.getAuthorId(), LocalDateTime.now(clock)));
+        } else if (like.getCancelledAt() != null) {
+            like.reactivate(LocalDateTime.now(clock));
+        }
+        return likeResponse(opinionId, true);
+    }
+
+    @Transactional
+    public OpinionLikeResponse cancelOpinionLike(Long memberId, Long opinionId) {
+        findActiveOpinionForUpdate(opinionId);
+        opinionLikeRepository.findById(new OpinionLikeId(opinionId, memberId))
+                .filter(like -> like.getCancelledAt() == null)
+                .ifPresent(like -> like.cancel(LocalDateTime.now(clock)));
+        return likeResponse(opinionId, false);
+    }
+
+    @Transactional
     public void deleteOpinion(Long memberId, Long opinionId) {
-        Opinion opinion = opinionRepository.findByIdForUpdate(opinionId)
-                .filter(found -> found.getDeletedAt() == null)
-                .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
+        Opinion opinion = findActiveOpinionForUpdate(opinionId);
         if (!opinion.getAuthorId().equals(memberId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "본인이 쓴 의견만 삭제할 수 있습니다.");
         }
@@ -85,6 +117,17 @@ public class OpinionService {
                 ? List.of()
                 : opinionQueryRepository.findMyOpinions(memberId, size, offset);
         return new PageResponse<>(content, page, size, totalElements, offset + size < totalElements);
+    }
+
+    private Opinion findActiveOpinionForUpdate(Long opinionId) {
+        return opinionRepository.findByIdForUpdate(opinionId)
+                .filter(opinion -> opinion.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
+    }
+
+    private OpinionLikeResponse likeResponse(Long opinionId, boolean liked) {
+        int likeCount = Math.toIntExact(opinionLikeRepository.countActiveByOpinionId(opinionId));
+        return new OpinionLikeResponse(opinionId, likeCount, liked);
     }
 
     private void validatePaging(int page, int size) {
