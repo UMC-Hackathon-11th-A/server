@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TrialQueryService {
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_HOT_TRIALS_SIZE = 20;
     private static final int KEYWORD_MAX_LENGTH = 40;
     private static final int CONTENT_PREVIEW_LENGTH = 100;
 
@@ -35,6 +36,20 @@ public class TrialQueryService {
     private final VoteRepository voteRepository;
     private final OpinionRepository opinionRepository;
     private final PopularityScoreCalculator popularityScoreCalculator;
+
+    /**
+     * 전체 카테고리의 재판을 인기순으로 정렬하고 상위 재판만 카드로 변환한다.
+     *
+     * @author 최준혁
+     */
+    @Transactional(readOnly = true)
+    public List<TrialCardResponse> getHotTrials(int size, Long memberId) {
+        if (size < 1 || size > MAX_HOT_TRIALS_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "size는 1~20 사이여야 합니다.");
+        }
+        List<Trial> rankedTrials = sortTrials(trialRepository.findAllWithCategory(), TrialSort.POPULAR);
+        return toCards(rankedTrials.subList(0, Math.min(size, rankedTrials.size())), memberId);
+    }
 
     /**
      * 카테고리의 재판 목록을 정렬해서 돌려준다.

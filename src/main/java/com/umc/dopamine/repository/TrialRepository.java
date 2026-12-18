@@ -8,6 +8,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface TrialRepository extends JpaRepository<Trial, Long> {
 
+    @Query("select t from Trial t join fetch t.category")
+    List<Trial> findAllWithCategory();
+
     @Query("select t from Trial t join fetch t.category where t.category.id = :categoryId")
     List<Trial> findAllByCategoryId(@Param("categoryId") Long categoryId);
 
