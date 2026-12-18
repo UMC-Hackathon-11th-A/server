@@ -34,4 +34,13 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, String
                            @Param("oldHash") byte[] oldHash,
                            @Param("newHash") byte[] newHash,
                            @Param("now") LocalDateTime now);
+
+    // 탈퇴: 이 회원의 아직 유효한 세션을 모두 폐기한다. 모든 기기의 액세스·리프레시 토큰이 바로 무효가 된다.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update AuthSession s set s.revokedAt = :now
+            where s.member.id = :memberId
+              and s.revokedAt is null
+              and s.expiresAt > :now""")
+    int revokeAllActiveByMemberId(@Param("memberId") Long memberId, @Param("now") LocalDateTime now);
 }
