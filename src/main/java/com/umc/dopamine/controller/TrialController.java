@@ -45,7 +45,7 @@ public class TrialController {
 
     @Operation(summary = "재판 목록 조회·검색",
             description = "keyword가 없으면 카테고리별 목록(categoryId 필수, sort는 popular(기본)/latest)을, "
-                    + "keyword가 있으면 제목 검색(최신순, categoryId는 선택)을 반환한다.")
+                    + "keyword가 있으면 제목 검색(sort는 popular(기본)/latest, categoryId는 선택)을 반환한다.")
     @GetMapping
     public ApiResponse<PageResponse<TrialCardResponse>> getTrials(
             @LoginMember AuthMember loginMember,
@@ -56,7 +56,7 @@ public class TrialController {
             @RequestParam(defaultValue = "20") int size) {
         if (keyword != null) {
             return ApiResponse.ok(trialQueryService.searchTrials(
-                    keyword, categoryId, page, size, loginMember.memberId()));
+                    keyword, categoryId, sort, page, size, loginMember.memberId()));
         }
         if (categoryId == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "categoryId 또는 keyword가 필요합니다.");

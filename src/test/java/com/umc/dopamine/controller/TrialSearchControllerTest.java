@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.umc.dopamine.entity.Category;
 import com.umc.dopamine.entity.Trial;
+import com.umc.dopamine.entity.Vote;
 import com.umc.dopamine.repository.CategoryRepository;
 import com.umc.dopamine.repository.TrialRepository;
+import com.umc.dopamine.repository.VoteRepository;
 import com.umc.dopamine.support.TestLogin;
 import com.umc.dopamine.support.TestLogin.TestMember;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,9 @@ class TrialSearchControllerTest {
     @Autowired
     private TrialRepository trialRepository;
 
+    @Autowired
+    private VoteRepository voteRepository;
+
     private TestMember me;
     private Category love;
     private Category free;
@@ -51,11 +56,35 @@ class TrialSearchControllerTest {
 
     @Test
     void 제목에_검색어가_포함된_재판을_최신순으로_찾는다() throws Exception {
-        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("keyword", "카톡"))
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("keyword", "카톡").param("sort", "latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.content[0].title").value("단톡방 카톡 답장 강요 문화"))
                 .andExpect(jsonPath("$.data.content[1].title").value("카톡 읽씹 3시간, 이별 사유 된다?"));
+    }
+
+    @Test
+    void sort가_없으면_인기순으로_투표가_많은_재판이_먼저_나온다() throws Exception {
+        Trial older = findTrial("카톡 읽씹 3시간, 이별 사유 된다?");
+        voteRepository.save(new Vote(older.getId(), 10L, 101L));
+        voteRepository.save(new Vote(older.getId(), 11L, 101L));
+
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("keyword", "카톡"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[0].title").value("카톡 읽씹 3시간, 이별 사유 된다?"))
+                .andExpect(jsonPath("$.data.content[1].title").value("단톡방 카톡 답장 강요 문화"));
+
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("keyword", "카톡").param("sort", "popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].title").value("카톡 읽씹 3시간, 이별 사유 된다?"));
+    }
+
+    @Test
+    void 검색_정렬_기준이_잘못되면_INVALID_SORT() throws Exception {
+        mockMvc.perform(get("/api/trials").header(HttpHeaders.AUTHORIZATION, me.authorization()).param("keyword", "카톡").param("sort", "random"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_SORT"));
     }
 
     @Test
@@ -129,6 +158,11 @@ class TrialSearchControllerTest {
         mockMvc.perform(get("/api/trials").param("keyword", "카톡"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    private Trial findTrial(String title) {
+        return trialRepository.findAll().stream()
+                .filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
     }
 
     private Category findCategory(String name) {

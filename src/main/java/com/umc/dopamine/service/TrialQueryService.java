@@ -152,11 +152,15 @@ public class TrialQueryService {
         return PageResponse.of(toSortedCards(trials, trialSort, memberId), page, size);
     }
 
-    /** 재판 제목에 검색어가 포함된 재판을 최신순으로 돌려준다. categoryId가 있으면 그 카테고리 안에서만 찾는다. */
+    /**
+     * 재판 제목에 검색어가 포함된 재판을 정렬해서 돌려준다. sort가 없으면 인기순이다.
+     * categoryId가 있으면 그 카테고리 안에서만 찾는다.
+     */
     @Transactional(readOnly = true)
     public PageResponse<TrialCardResponse> searchTrials(
-            String keyword, Long categoryId, int page, int size, Long memberId) {
+            String keyword, Long categoryId, String sort, int page, int size, Long memberId) {
         validatePaging(page, size);
+        TrialSort trialSort = TrialSort.from(sort);
         String trimmedKeyword = keyword.strip();
         if (trimmedKeyword.isEmpty() || trimmedKeyword.length() > KEYWORD_MAX_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "검색어를 1~40자로 입력해 주세요.");
@@ -165,7 +169,7 @@ public class TrialQueryService {
             throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
         }
         List<Trial> trials = trialRepository.searchByTitle(escapeLikePattern(trimmedKeyword), categoryId);
-        return PageResponse.of(toSortedCards(trials, TrialSort.LATEST, memberId), page, size);
+        return PageResponse.of(toSortedCards(trials, trialSort, memberId), page, size);
     }
 
     /** LIKE 검색에서 %, _ 가 와일드카드가 아니라 글자 그대로 검색되도록 이스케이프한다. */
