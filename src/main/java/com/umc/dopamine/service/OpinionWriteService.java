@@ -2,6 +2,7 @@ package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.OpinionBodyRequest;
 import com.umc.dopamine.dto.OpinionCreateResponse;
+import com.umc.dopamine.dto.OpinionUpdateResponse;
 import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.entity.TrialOption;
 import com.umc.dopamine.entity.Vote;
@@ -46,6 +47,20 @@ public class OpinionWriteService {
         Opinion opinion = opinionRepository.save(new Opinion(trialId, memberId, body, LocalDateTime.now(clock)));
         return new OpinionCreateResponse(
                 opinion.getId(), trialId, option.getId(), option.getLabel(), opinion.getBody(), 0, opinion.getCreatedAt());
+    }
+
+    /** 본인이 쓴 의견만 수정할 수 있다. 삭제된 의견은 없는 것으로 본다. */
+    @Transactional
+    public OpinionUpdateResponse updateOpinion(Long memberId, Long opinionId, OpinionBodyRequest request) {
+        String body = validateBody(request);
+        Opinion opinion = opinionRepository.findById(opinionId)
+                .filter(found -> found.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
+        if (!opinion.getAuthorId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "본인이 쓴 의견만 수정할 수 있습니다.");
+        }
+        opinion.edit(body, LocalDateTime.now(clock));
+        return new OpinionUpdateResponse(opinion.getId(), opinion.getBody(), opinion.getEditedAt());
     }
 
     /** 앞뒤 공백을 제거한 본문을 돌려준다. 비었거나 300자를 넘으면 예외를 던진다. */

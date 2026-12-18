@@ -2,6 +2,7 @@ package com.umc.dopamine.controller;
 
 import com.umc.dopamine.dto.OpinionBodyRequest;
 import com.umc.dopamine.dto.OpinionCreateResponse;
+import com.umc.dopamine.dto.OpinionUpdateResponse;
 import com.umc.dopamine.global.response.ApiResponse;
 import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.LoginMember;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,5 +37,16 @@ public class OpinionWriteController {
             @RequestBody OpinionBodyRequest request) {
         return ApiResponse.created("의견이 등록되었습니다.",
                 opinionWriteService.createOpinion(loginMember.memberId(), trialId, request));
+    }
+
+    @Operation(summary = "의견 수정",
+            description = "본인이 쓴 의견의 본문(1~300자)을 수정한다. 수정하면 수정 시각(editedAt)이 기록된다.")
+    @PatchMapping("/opinions/{opinionId}")
+    public ApiResponse<OpinionUpdateResponse> updateOpinion(
+            @LoginMember AuthMember loginMember,
+            @PathVariable Long opinionId,
+            @RequestBody OpinionBodyRequest request) {
+        return ApiResponse.ok("의견이 수정되었습니다.",
+                opinionWriteService.updateOpinion(loginMember.memberId(), opinionId, request));
     }
 }
