@@ -11,6 +11,9 @@ public record OpinionCreateResponse(
         @Schema(description = "재판 번호", example = "12")
         Long trialId,
 
+        @Schema(description = "답글의 원댓글 번호. 원댓글이면 null", example = "75", nullable = true)
+        Long parentOpinionId,
+
         @Schema(description = "내가 투표한 선택지 번호", example = "31")
         Long optionId,
 
