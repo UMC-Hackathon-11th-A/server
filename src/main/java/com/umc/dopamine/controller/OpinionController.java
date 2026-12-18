@@ -9,6 +9,7 @@ import com.umc.dopamine.service.OpinionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class OpinionController {
 
     private final OpinionService opinionService;
+
+    @Operation(summary = "의견 삭제", description = "작성자 본인이 작성한 의견을 삭제합니다.")
+    @DeleteMapping("/opinions/{opinionId}")
+    public ApiResponse<Void> deleteOpinion(@LoginMember AuthMember loginMember, @PathVariable Long opinionId) {
+        opinionService.deleteOpinion(loginMember.memberId(), opinionId);
+        return ApiResponse.ok("의견이 삭제되었습니다.", null);
+    }
 
     @Operation(summary = "의견 목록 조회", description = "해당 재판에 투표한 회원이 의견을 선택지별로 필터링하고 정렬해 조회합니다.")
     @GetMapping("/trials/{trialId}/opinions")

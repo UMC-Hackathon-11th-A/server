@@ -53,7 +53,7 @@ public class OpinionWriteService {
     @Transactional
     public OpinionUpdateResponse updateOpinion(Long memberId, Long opinionId, OpinionBodyRequest request) {
         String body = validateBody(request);
-        Opinion opinion = opinionRepository.findById(opinionId)
+        Opinion opinion = opinionRepository.findByIdForUpdate(opinionId)
                 .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
         if (!opinion.getAuthorId().equals(memberId)) {

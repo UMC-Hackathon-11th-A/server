@@ -2,14 +2,22 @@ package com.umc.dopamine.repository;
 
 import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.repository.projection.TrialCount;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface OpinionRepository extends JpaRepository<Opinion, Long> {
+
+    /** 같은 의견의 수정과 삭제가 순서대로 처리되도록 행을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Opinion o where o.id = :opinionId")
+    Optional<Opinion> findByIdForUpdate(@Param("opinionId") Long opinionId);
 
     /** 재판별 의견 수. 삭제된 의견은 세지 않는다. */
     @Query("""
