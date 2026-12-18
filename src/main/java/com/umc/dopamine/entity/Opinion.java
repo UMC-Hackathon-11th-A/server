@@ -57,6 +57,11 @@ public class Opinion {
         this.createdAt = createdAt;
     }
 
+    public void edit(String body, LocalDateTime now) {
+        this.body = body;
+        this.editedAt = now;
+    }
+
     public void delete(LocalDateTime now) {
         this.deletedAt = now;
     }

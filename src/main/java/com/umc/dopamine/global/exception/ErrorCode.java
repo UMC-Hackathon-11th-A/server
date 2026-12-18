@@ -22,6 +22,7 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다."),
     TRIAL_NOT_FOUND(HttpStatus.NOT_FOUND, "재판을 찾을 수 없습니다."),
     VOTE_REQUIRED(HttpStatus.FORBIDDEN, "투표한 뒤에 의견을 쓸 수 있습니다."),
+    OPINION_NOT_FOUND(HttpStatus.NOT_FOUND, "의견을 찾을 수 없습니다."),
 
     // 회원·인증
     PASSWORD_SAME_AS_LOGIN_ID(HttpStatus.BAD_REQUEST, "비밀번호는 아이디와 달라야 합니다."),
