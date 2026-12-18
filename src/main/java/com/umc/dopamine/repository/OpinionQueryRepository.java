@@ -9,36 +9,41 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OpinionQueryRepository {
 
-    private static final String FILTERED_OPINIONS = """
+    private static final String OPINION_JOINS = """
             FROM opinions o
             JOIN votes v ON v.trial_id = o.trial_id AND v.voter_id = o.author_id
             JOIN trial_options opt ON opt.option_id = v.option_id AND opt.trial_id = o.trial_id
             JOIN members author ON author.member_id = o.author_id
-            WHERE o.trial_id = :trialId
-              AND o.deleted_at IS NULL
             """;
+    private static final String FROM_ACTIVE_OPINIONS = OPINION_JOINS + "WHERE o.deleted_at IS NULL\n";
+    private static final String FILTERED_OPINIONS = FROM_ACTIVE_OPINIONS + " AND o.trial_id = :trialId\n";
     private static final String OPTION_FILTER = " AND v.option_id = :optionId\n";
+    private static final String ACTIVE_LIKE_COUNT = """
+            (SELECT COUNT(*) FROM opinion_likes l
+             WHERE l.opinion_id = o.opinion_id AND l.cancelled_at IS NULL)""";
     private static final String SELECT_OPINIONS = """
             WITH candidates AS (
-                SELECT o.opinion_id,
+                SELECT o.opinion_id, o.trial_id,
                        CASE WHEN author.deleted_at IS NULL THEN author.nickname ELSE '탈퇴한 회원' END AS author_nickname,
                        v.option_id, opt.label AS option_label, o.body, o.created_at, o.edited_at,
                        o.author_id = :memberId AS mine,
-                       (SELECT COUNT(*) FROM opinion_likes l
-                        WHERE l.opinion_id = o.opinion_id AND l.cancelled_at IS NULL) AS like_count,
+                       %s AS like_count,
                        EXISTS (SELECT 1 FROM opinion_likes l
                                WHERE l.opinion_id = o.opinion_id AND l.liker_id = :memberId
                                  AND l.cancelled_at IS NULL) AS liked
-            """;
-    private static final String RANK_OPINIONS = """
+            """.formatted(ACTIVE_LIKE_COUNT);
+    private static final String RANK_CANDIDATES = """
             ), ranked AS (
                 SELECT candidates.*,
-                       ROW_NUMBER() OVER (ORDER BY like_count DESC, created_at ASC, opinion_id ASC) AS recommendation_rank
+                       ROW_NUMBER() OVER (
+                           PARTITION BY trial_id
+                           ORDER BY like_count DESC, created_at ASC, opinion_id ASC
+                       ) AS recommendation_rank
                 FROM candidates
             )
-            SELECT ranked.*, (like_count >= 10 AND recommendation_rank <= 3) AS is_best
-            FROM ranked
             """;
+    private static final String BEST_FLAG = "(ranked.like_count >= 10 AND ranked.recommendation_rank <= 3) AS is_best";
+    private static final String SELECT_RANKED_OPINIONS = "SELECT ranked.*, " + BEST_FLAG + "\nFROM ranked\n";
     private static final String LATEST_ORDER = " ORDER BY created_at DESC, opinion_id DESC\n";
     private static final String RECOMMENDED_ORDER = " ORDER BY recommendation_rank\n";
     private static final String PAGE_LIMIT = " LIMIT :size OFFSET :offset";
@@ -59,7 +64,8 @@ public class OpinionQueryRepository {
             long trialId, Long optionId, long memberId, boolean latestFirst, int size, long offset) {
         // 전체 후보의 추천 순위를 계산한 뒤 페이지를 잘라 최신순에서도 같은 베스트를 표시한다.
         String order = latestFirst ? LATEST_ORDER : RECOMMENDED_ORDER;
-        return filteredQuery(SELECT_OPINIONS, RANK_OPINIONS + order + PAGE_LIMIT, trialId, optionId)
+        return filteredQuery(SELECT_OPINIONS, RANK_CANDIDATES + SELECT_RANKED_OPINIONS + order + PAGE_LIMIT,
+                trialId, optionId)
                 .param("memberId", memberId)
                 .param("size", size)
                 .param("offset", offset)
