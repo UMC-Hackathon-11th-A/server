@@ -25,7 +25,16 @@ public class Category {
     @Column(name = "name", nullable = false, unique = true, length = 80)
     private String name;
 
-    public Category(String name) {
+    /**
+     * 기존 DB에는 설명을 채운 뒤 초기화 코드에서 NOT NULL을 적용한다.
+     *
+     * @author 최준혁
+     */
+    @Column(name = "description", length = 255)
+    private String description;
+
+    public Category(String name, String description) {
         this.name = name;
+        this.description = description;
     }
 }
