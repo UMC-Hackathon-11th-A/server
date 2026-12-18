@@ -14,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface OpinionRepository extends JpaRepository<Opinion, Long> {
 
+    long countByAuthorIdAndDeletedAtIsNull(Long authorId);
+
     /** 같은 의견의 수정과 삭제가 순서대로 처리되도록 행을 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Opinion o where o.id = :opinionId")
