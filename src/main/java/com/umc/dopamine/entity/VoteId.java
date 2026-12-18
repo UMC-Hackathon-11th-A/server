@@ -6,7 +6,7 @@ import java.io.Serializable;
 
 @Embeddable
 public record VoteId(
-        @Column(name = "trial_id") Long trialId,
-        @Column(name = "voter_id") Long voterId
+        @Column(name = "trial_id", columnDefinition = "BIGINT UNSIGNED") Long trialId,
+        @Column(name = "voter_id", columnDefinition = "BIGINT UNSIGNED") Long voterId
 ) implements Serializable {
 }
