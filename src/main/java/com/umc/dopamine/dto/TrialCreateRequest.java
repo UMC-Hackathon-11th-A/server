@@ -14,7 +14,7 @@ public record TrialCreateRequest(
         @Schema(description = "본문, 10~2000자", example = "사귄 지 200일 된 애인이 제 카톡을 3시간째 읽고 답이 없어요.")
         String body,
 
-        @Schema(description = "선택지 목록. 최소 2개이며 배열 순서가 표시 순서가 된다.")
+        @Schema(description = "선택지 목록. 2~4개를 받으며 배열 순서가 표시 순서가 된다.")
         List<OptionRequest> options
 ) {
 
