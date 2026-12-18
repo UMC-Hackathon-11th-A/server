@@ -251,6 +251,62 @@ class OpinionListApiIntegrationTest {
                 .andExpect(jsonPath("$.data.liked").value(false));
     }
 
+    @Test
+    void returnsRepliesChipCountsAndFeaturedTitle() throws Exception {
+        insertOpinion(80, authorId, 1, false, 0);
+        insertOpinion(81, viewerId, 2, false, 0);
+        insertOpinion(82, viewerId, 3, false, 0);
+        insertOpinion(83, viewerId, 4, true, 0);
+        jdbc.update("UPDATE opinions SET parent_opinion_id = 80 WHERE opinion_id IN (81, 83)");
+        jdbc.update("INSERT INTO titles (title_id, name, condition_text) VALUES (900, '첫 재판', '재판 1개 작성')");
+        jdbc.update("INSERT INTO member_titles (member_id, title_id, earned_at) VALUES (?, 900, ?)", authorId, now);
+        jdbc.update("INSERT INTO featured_titles (member_id, title_id) VALUES (?, 900)", authorId);
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3))
+                .andExpect(jsonPath("$.data.totalOpinionCount").value(3))
+                .andExpect(jsonPath("$.data.optionOpinionCounts.length()").value(2))
+                .andExpect(jsonPath("$.data.optionOpinionCounts[0].optionId").value(31))
+                .andExpect(jsonPath("$.data.optionOpinionCounts[0].opinionCount").value(2))
+                .andExpect(jsonPath("$.data.optionOpinionCounts[1].optionId").value(32))
+                .andExpect(jsonPath("$.data.optionOpinionCounts[1].opinionCount").value(1))
+                .andExpect(jsonPath("$.data.content[0].opinionId").value(82))
+                .andExpect(jsonPath("$.data.content[0].parentOpinionId").value(nullValue()))
+                .andExpect(jsonPath("$.data.content[0].featuredTitle").value(nullValue()))
+                .andExpect(jsonPath("$.data.content[1].opinionId").value(81))
+                .andExpect(jsonPath("$.data.content[1].parentOpinionId").value(80))
+                .andExpect(jsonPath("$.data.content[2].opinionId").value(80))
+                .andExpect(jsonPath("$.data.content[2].featuredTitle.titleId").value(900))
+                .andExpect(jsonPath("$.data.content[2].featuredTitle.name").value("첫 재판"));
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken)
+                        .param("parentOpinionId", "80").param("optionId", "32"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.totalOpinionCount").value(3));
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("parentOpinionId", "80"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].opinionId").value(81));
+    }
+
+    @Test
+    void rejectsReplyListForMissingOrInvalidParent() throws Exception {
+        insertOpinion(80, authorId, 1, false, 0);
+        insertOpinion(81, viewerId, 2, false, 0);
+        jdbc.update("UPDATE opinions SET parent_opinion_id = 80 WHERE opinion_id = 81");
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("parentOpinionId", "81"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("parentOpinionId", "999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("OPINION_NOT_FOUND"));
+    }
+
     private void insertOpinion(long id, long author, int minute, boolean deleted, int likeCount) {
         jdbc.update("""
                 INSERT INTO opinions (opinion_id, trial_id, author_id, body, created_at, deleted_at)
