@@ -1,5 +1,6 @@
 package com.umc.dopamine.service;
 
+import com.umc.dopamine.dto.MyOpinionItem;
 import com.umc.dopamine.dto.OpinionListItem;
 import com.umc.dopamine.entity.VoteId;
 import com.umc.dopamine.global.exception.BusinessException;
@@ -28,9 +29,7 @@ public class OpinionService {
 
     public PageResponse<OpinionListItem> getOpinions(
             Long memberId, Long trialId, String sort, Long optionId, int page, int size) {
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "page는 0 이상, size는 1~50이어야 합니다.");
-        }
+        validatePaging(page, size);
         boolean latestFirst = switch (sort) {
             case "recommended" -> false;
             case "latest" -> true;
@@ -54,5 +53,26 @@ public class OpinionService {
                 ? List.of()
                 : opinionQueryRepository.findPage(trialId, optionId, memberId, latestFirst, size, offset);
         return new PageResponse<>(content, page, size, totalElements, offset + size < totalElements);
+    }
+
+    /**
+     * 로그인한 회원이 쓴 활성 의견을 최신순으로 조회한다.
+     *
+     * @author 최준혁
+     */
+    public PageResponse<MyOpinionItem> getMyOpinions(Long memberId, int page, int size) {
+        validatePaging(page, size);
+        long offset = (long) page * size;
+        long totalElements = opinionQueryRepository.countByAuthor(memberId);
+        List<MyOpinionItem> content = offset >= totalElements
+                ? List.of()
+                : opinionQueryRepository.findMyOpinions(memberId, size, offset);
+        return new PageResponse<>(content, page, size, totalElements, offset + size < totalElements);
+    }
+
+    private void validatePaging(int page, int size) {
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "page는 0 이상, size는 1~50이어야 합니다.");
+        }
     }
 }
