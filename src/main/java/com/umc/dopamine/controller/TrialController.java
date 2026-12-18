@@ -3,6 +3,7 @@ package com.umc.dopamine.controller;
 import com.umc.dopamine.dto.TrialCardResponse;
 import com.umc.dopamine.dto.TrialCreateRequest;
 import com.umc.dopamine.dto.TrialCreateResponse;
+import com.umc.dopamine.dto.TrialDetailResponse;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
 import com.umc.dopamine.global.response.ApiResponse;
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,5 +63,12 @@ public class TrialController {
         }
         return ApiResponse.ok(trialQueryService.getTrialsByCategory(
                 categoryId, sort, page, size, loginMember.memberId()));
+    }
+
+    @Operation(summary = "재판 상세 조회", description = "투표 전에는 선택지별 득표 수와 득표율을 공개하지 않는다.")
+    @GetMapping("/{trialId}")
+    public ApiResponse<TrialDetailResponse> getTrialDetail(
+            @LoginMember AuthMember loginMember, @PathVariable Long trialId) {
+        return ApiResponse.ok(trialQueryService.getTrialDetail(trialId, loginMember.memberId()));
     }
 }
