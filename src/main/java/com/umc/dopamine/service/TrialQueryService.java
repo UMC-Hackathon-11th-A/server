@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -81,6 +82,27 @@ public class TrialQueryService {
         }
         List<Trial> rankedTrials = sortTrials(trialRepository.findAllWithCategory(), TrialSort.POPULAR);
         return toCards(rankedTrials.subList(0, Math.min(size, rankedTrials.size())), memberId);
+    }
+
+    /**
+     * 피드에서 정한 순서에 맞춰 현재 페이지의 재판 카드만 조회한다.
+     *
+     * @author 최준혁
+     */
+    @Transactional(readOnly = true)
+    public List<TrialCardResponse> getCardsInOrder(List<Long> trialIds, Long memberId) {
+        if (trialIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Trial> trialsById = new HashMap<>();
+        for (Trial trial : trialRepository.findAllWithCategoryByIds(trialIds)) {
+            trialsById.put(trial.getId(), trial);
+        }
+        List<Trial> trials = trialIds.stream()
+                .map(trialsById::get)
+                .filter(Objects::nonNull)
+                .toList();
+        return toCards(trials, memberId);
     }
 
     /**

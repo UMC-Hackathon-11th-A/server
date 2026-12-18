@@ -1,6 +1,8 @@
 package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.AvailabilityResponse;
+import com.umc.dopamine.dto.NicknameUpdateRequest;
+import com.umc.dopamine.dto.NicknameUpdateResponse;
 import com.umc.dopamine.entity.Member;
 import com.umc.dopamine.global.exception.BusinessException;
 import com.umc.dopamine.global.exception.ErrorCode;
@@ -9,6 +11,9 @@ import com.umc.dopamine.repository.AuthSessionRepository;
 import com.umc.dopamine.repository.MemberRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +69,51 @@ public class MemberService {
             throw new BusinessException(ErrorCode.NICKNAME_FORBIDDEN_WORD);
         }
         return new AvailabilityResponse(!memberRepository.existsByNickname(nickname));
+    }
+
+    @Transactional
+    public NicknameUpdateResponse updateNickname(Long memberId, NicknameUpdateRequest request) {
+        Member member = memberRepository.findById(memberId)
+                .filter(found -> !found.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        String nickname = request == null ? null : request.nickname();
+        if (member.getNickname().equals(nickname)) {
+            return new NicknameUpdateResponse(member.getNickname());
+        }
+        if (!memberValidator.isValidNickname(nickname)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, INVALID_NICKNAME_MESSAGE);
+        }
+        if (memberValidator.containsForbiddenWord(nickname)) {
+            throw new BusinessException(ErrorCode.NICKNAME_FORBIDDEN_WORD);
+        }
+        if (memberRepository.existsByNickname(nickname)) {
+            throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
+        }
+        member.changeNickname(nickname);
+        try {
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException | ConstraintViolationException e) {
+            // flush 중에는 추가 DB 작업을 하지 않는다. 예외가 전파되면 트랜잭션이 롤백된다.
+            if (isNicknameConstraintViolation(e)) {
+                throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
+            }
+            throw e;
+        }
+        return new NicknameUpdateResponse(member.getNickname());
+    }
+
+    private boolean isNicknameConstraintViolation(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException constraint
+                    && constraint.getConstraintName() != null) {
+                return Member.UK_NICKNAME.equalsIgnoreCase(constraint.getConstraintName());
+            }
+            if (cause.getMessage() != null
+                    && cause.getMessage().toLowerCase(Locale.ROOT).contains(Member.UK_NICKNAME)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 회원 탈퇴: 탈퇴 시각을 기록하고 이 회원의 모든 활성 세션을 폐기한다.

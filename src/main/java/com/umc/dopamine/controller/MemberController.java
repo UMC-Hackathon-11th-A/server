@@ -1,6 +1,8 @@
 package com.umc.dopamine.controller;
 
 import com.umc.dopamine.dto.AvailabilityResponse;
+import com.umc.dopamine.dto.NicknameUpdateRequest;
+import com.umc.dopamine.dto.NicknameUpdateResponse;
 import com.umc.dopamine.global.response.ApiResponse;
 import com.umc.dopamine.global.security.AuthMember;
 import com.umc.dopamine.global.security.LoginMember;
@@ -18,6 +20,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -87,6 +91,14 @@ public class MemberController {
             @RequestParam(required = false) String nickname
     ) {
         return ApiResponse.ok(memberService.checkAvailability(loginId, nickname));
+    }
+
+    @Operation(summary = "닉네임 변경", description = "현재 닉네임과 같으면 유지하고, 다른 값은 가입과 같은 규칙으로 검증한다.")
+    @PatchMapping("/me")
+    public ApiResponse<NicknameUpdateResponse> updateNickname(
+            @LoginMember AuthMember loginMember, @RequestBody(required = false) NicknameUpdateRequest request) {
+        return ApiResponse.ok("닉네임이 변경되었습니다.",
+                memberService.updateNickname(loginMember.memberId(), request));
     }
 
     @Operation(

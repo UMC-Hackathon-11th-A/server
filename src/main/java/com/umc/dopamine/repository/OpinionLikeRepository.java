@@ -18,6 +18,16 @@ public interface OpinionLikeRepository extends JpaRepository<OpinionLike, Opinio
             """)
     long countActiveByOpinionId(@Param("opinionId") Long opinionId);
 
+    @Query("""
+            select count(l) from OpinionLike l
+            where l.authorId = :memberId and l.cancelledAt is null
+              and exists (
+                  select 1 from Opinion o
+                  where o.id = l.id.opinionId and o.authorId = :memberId and o.deletedAt is null
+              )
+            """)
+    long countReceivedActiveLikes(@Param("memberId") Long memberId);
+
     /** 재판별 의견 좋아요 수 중 since 이후에 활성화된 좋아요만 센다. 취소된 좋아요는 제외한다. */
     @Query("""
             select l.trialId as trialId, count(l) as count
