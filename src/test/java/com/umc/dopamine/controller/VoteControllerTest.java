@@ -162,7 +162,7 @@ class VoteControllerTest {
             // 같은 트랜잭션에서는 INSERT가 이미 보이지만, 뒤따르는 오류로 전체가 롤백되어야 한다.
             assertThat(voteRepository.existsById(voteId)).isTrue();
             throw new IllegalStateException("결과 조회 실패");
-        }).when(trialQueryService).getTrialDetail(trial.getId(), me.memberId());
+        }).when(trialQueryService).readTrialDetail(trial.getId(), me.memberId());
 
         submit(first.getId())
                 .andExpect(status().isInternalServerError())
@@ -233,6 +233,21 @@ class VoteControllerTest {
                 .andExpect(jsonPath("$.data.options[0].voteRatio").value(0.0))
                 .andExpect(jsonPath("$.data.options[1].voteCount").value(1))
                 .andExpect(jsonPath("$.data.options[1].voteRatio").value(100.0));
+    }
+
+    @Test
+    void 투표해도_조회수는_오르지_않는다() throws Exception {
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(jsonPath("$.data.viewCount").value(1));
+
+        submit(first.getId()).andExpect(status().isCreated());
+
+        assertThat(trialRepository.findById(trial.getId())).get()
+                .extracting(Trial::getViewCount).isEqualTo(1L);
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(jsonPath("$.data.viewCount").value(2));
     }
 
     private ResultActions submit(Long optionId) throws Exception {

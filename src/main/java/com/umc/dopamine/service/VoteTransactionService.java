@@ -21,7 +21,7 @@ public class VoteTransactionService {
         entityManager.persist(new Vote(trialId, memberId, optionId));
         entityManager.flush();
 
-        TrialDetailResponse detail = trialQueryService.getTrialDetail(trialId, memberId);
+        TrialDetailResponse detail = trialQueryService.readTrialDetail(trialId, memberId);
         return new VoteResponse(detail.trialId(), detail.myOptionId(), detail.voteCount(),
                 detail.options().stream()
                         .map(option -> new VoteResponse.Option(

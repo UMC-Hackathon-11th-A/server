@@ -54,6 +54,12 @@ public class TrialQueryService {
         if (trialRepository.incrementViewCount(trialId) == 0) {
             throw new BusinessException(ErrorCode.TRIAL_NOT_FOUND);
         }
+        return readTrialDetail(trialId, memberId);
+    }
+
+    /** 조회수를 올리지 않고 상세 응답만 만든다. 투표 성공 응답처럼 상세를 연 것이 아닌 경우에 쓴다. */
+    @Transactional(readOnly = true)
+    public TrialDetailResponse readTrialDetail(Long trialId, Long memberId) {
         Trial trial = trialRepository.findById(trialId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TRIAL_NOT_FOUND));
         Long myOptionId = voteRepository.findById(new VoteId(trialId, memberId))
