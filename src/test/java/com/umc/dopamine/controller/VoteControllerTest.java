@@ -63,7 +63,6 @@ class VoteControllerTest {
     private Trial trial;
     private TrialOption first;
     private TrialOption second;
-    private TrialOption third;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -71,9 +70,8 @@ class VoteControllerTest {
         me = TestLogin.signUpAndLogin(mockMvc, "vote%03d".formatted(number), "투표자" + number);
         Category category = categoryRepository.findAll().get(0);
         trial = trialRepository.save(new Trial(me.memberId(), category, "투표 API 재판", "재판 본문 전체입니다."));
-        third = trialOptionRepository.save(new TrialOption(trial, "세 번째", 3));
-        first = trialOptionRepository.save(new TrialOption(trial, "첫 번째", 1));
         second = trialOptionRepository.save(new TrialOption(trial, "두 번째", 2));
+        first = trialOptionRepository.save(new TrialOption(trial, "첫 번째", 1));
     }
 
     @Test
@@ -90,17 +88,14 @@ class VoteControllerTest {
                 .andExpect(jsonPath("$.data.myOptionId").value(second.getId()))
                 .andExpect(jsonPath("$.data.voteCount").value(3))
                 .andExpect(jsonPath("$.data.body").doesNotExist())
-                .andExpect(jsonPath("$.data.options.length()").value(3))
+                .andExpect(jsonPath("$.data.options.length()").value(2))
                 .andExpect(jsonPath("$.data.options[0].optionId").value(first.getId()))
                 .andExpect(jsonPath("$.data.options[0].label").value("첫 번째"))
                 .andExpect(jsonPath("$.data.options[0].voteCount").value(2))
                 .andExpect(jsonPath("$.data.options[0].voteRatio").value(66.7))
                 .andExpect(jsonPath("$.data.options[1].optionId").value(second.getId()))
                 .andExpect(jsonPath("$.data.options[1].voteCount").value(1))
-                .andExpect(jsonPath("$.data.options[1].voteRatio").value(33.3))
-                .andExpect(jsonPath("$.data.options[2].optionId").value(third.getId()))
-                .andExpect(jsonPath("$.data.options[2].voteCount").value(0))
-                .andExpect(jsonPath("$.data.options[2].voteRatio").value(0.0));
+                .andExpect(jsonPath("$.data.options[1].voteRatio").value(33.3));
     }
 
     @Test
@@ -235,6 +230,7 @@ class VoteControllerTest {
                 .andExpect(jsonPath("$.data.myOptionId").value(second.getId()))
                 .andExpect(jsonPath("$.data.voteCount").value(1))
                 .andExpect(jsonPath("$.data.options[0].voteCount").value(0))
+                .andExpect(jsonPath("$.data.options[0].voteRatio").value(0.0))
                 .andExpect(jsonPath("$.data.options[1].voteCount").value(1))
                 .andExpect(jsonPath("$.data.options[1].voteRatio").value(100.0));
     }

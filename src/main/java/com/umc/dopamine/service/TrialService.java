@@ -27,7 +27,6 @@ public class TrialService {
     private static final int TITLE_MAX_LENGTH = 40;
     private static final int CONTENT_MIN_LENGTH = 10;
     private static final int CONTENT_MAX_LENGTH = 2000;
-    private static final int OPTIONS_MIN_COUNT = 2;
     private static final int LABEL_MAX_LENGTH = 80;
 
     private final CategoryRepository categoryRepository;
@@ -69,7 +68,7 @@ public class TrialService {
      * @author 최준혁
      */
     private List<String> validateOptions(List<OptionRequest> options) {
-        if (options == null || options.size() < OPTIONS_MIN_COUNT || options.size() > TrialOption.MAX_PER_TRIAL) {
+        if (options == null || options.size() != TrialOption.REQUIRED_COUNT) {
             throw new BusinessException(ErrorCode.TRIAL_OPTIONS_INVALID);
         }
         List<String> labels = new ArrayList<>();

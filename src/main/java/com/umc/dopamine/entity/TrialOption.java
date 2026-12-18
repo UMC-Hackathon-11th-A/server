@@ -29,9 +29,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class TrialOption {
 
-    public static final int MAX_PER_TRIAL = 4;
-    public static final String ORDER_CHECK_NAME = "ck_trial_option_order_range";
-    public static final String ORDER_CHECK = "display_order BETWEEN 1 AND " + MAX_PER_TRIAL;
+    public static final int REQUIRED_COUNT = 2;
+    public static final String ORDER_CHECK_NAME = "ck_trial_option_two_slots";
+    public static final String ORDER_CHECK = "display_order BETWEEN 1 AND " + REQUIRED_COUNT;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
