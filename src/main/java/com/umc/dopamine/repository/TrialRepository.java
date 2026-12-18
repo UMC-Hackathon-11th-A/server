@@ -1,6 +1,8 @@
 package com.umc.dopamine.repository;
 
 import com.umc.dopamine.entity.Trial;
+import com.umc.dopamine.repository.projection.TrialFeedCandidate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +13,18 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
 
     @Query("select t from Trial t join fetch t.category")
     List<Trial> findAllWithCategory();
+
+    @Query("select t from Trial t join fetch t.category where t.id in :trialIds")
+    List<Trial> findAllWithCategoryByIds(@Param("trialIds") List<Long> trialIds);
+
+    @Query("""
+            select t.id as trialId, t.createdAt as createdAt
+            from Trial t
+            where (:categoryId is null or t.category.id = :categoryId)
+              and t.createdAt <= :cutoff
+            """)
+    List<TrialFeedCandidate> findFeedCandidates(
+            @Param("categoryId") Long categoryId, @Param("cutoff") LocalDateTime cutoff);
 
     @Query("select t from Trial t join fetch t.category where t.category.id = :categoryId")
     List<Trial> findAllByCategoryId(@Param("categoryId") Long categoryId);
