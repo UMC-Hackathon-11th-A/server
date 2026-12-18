@@ -19,7 +19,7 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
-    @Operation(summary = "카테고리 목록 조회", description = "고정 카테고리 5개와 카테고리별 재판 수를 categoryId 오름차순으로 반환한다.")
+    @Operation(summary = "카테고리 목록 조회", description = "카테고리의 이름, 한 줄 설명과 재판 수를 번호 오름차순으로 반환한다.")
     @GetMapping
     public ApiResponse<List<CategoryResponse>> getCategories() {
         return ApiResponse.ok(categoryService.getCategories());

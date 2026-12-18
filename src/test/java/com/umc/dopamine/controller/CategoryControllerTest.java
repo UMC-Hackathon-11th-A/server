@@ -55,6 +55,7 @@ class CategoryControllerTest {
                 .andExpect(jsonPath("$.code").value("OK"))
                 .andExpect(jsonPath("$.data.length()").value(5))
                 .andExpect(jsonPath("$.data[0].name").value("자유"))
+                .andExpect(jsonPath("$.data[0].description").value("아무 주제나 자유롭게"))
                 .andExpect(jsonPath("$.data[4].name").value("정치/시사"))
                 .andExpect(jsonPath("$.data[0].activeTrialCount").value(0));
     }

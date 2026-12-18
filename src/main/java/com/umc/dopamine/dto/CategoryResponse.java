@@ -10,6 +10,9 @@ public record CategoryResponse(
         @Schema(description = "카테고리 이름", example = "연애")
         String name,
 
+        @Schema(description = "카테고리 한 줄 설명", example = "썸 · 연애 · 결혼 갈등")
+        String description,
+
         @Schema(description = "해당 카테고리의 재판 수(재판이 없으면 0)", example = "528")
         long activeTrialCount
 ) {
