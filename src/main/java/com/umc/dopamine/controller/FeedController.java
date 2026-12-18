@@ -31,11 +31,14 @@ public class FeedController {
     private final FeedService feedService;
 
     @Operation(summary = "뜨거운 재판 조회",
-            description = "최근 24시간 인기 점수순으로 재판 카드 배열을 반환한다. size는 기본 10개이며 1~20개를 요청할 수 있다.")
+            description = "최근 24시간 인기 점수순으로 재판 카드 배열을 반환한다. size는 기본 10개이며 1~20개를 요청할 수 있다. "
+                    + "categoryId를 보내면 그 카테고리의 재판만 고른다.")
     @GetMapping("/hot")
     public ApiResponse<List<TrialCardResponse>> getHotTrials(
-            @LoginMember AuthMember loginMember, @RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.ok(trialQueryService.getHotTrials(size, loginMember.memberId()));
+            @LoginMember AuthMember loginMember,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(name = "categoryId", required = false) Long categoryId) {
+        return ApiResponse.ok(trialQueryService.getHotTrials(size, categoryId, loginMember.memberId()));
     }
 
     @Operation(summary = "숏폼 피드 조회",
