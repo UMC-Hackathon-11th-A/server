@@ -1,5 +1,6 @@
 package com.umc.dopamine.entity;
 
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,6 +19,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
         name = "trial_options",
+        check = @CheckConstraint(name = TrialOption.ORDER_CHECK_NAME, constraint = TrialOption.ORDER_CHECK),
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = {"trial_id", "option_id"}),
                 @UniqueConstraint(columnNames = {"trial_id", "display_order"})
@@ -28,6 +30,8 @@ import lombok.NoArgsConstructor;
 public class TrialOption {
 
     public static final int MAX_PER_TRIAL = 4;
+    public static final String ORDER_CHECK_NAME = "ck_trial_option_order_range";
+    public static final String ORDER_CHECK = "display_order BETWEEN 1 AND " + MAX_PER_TRIAL;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
