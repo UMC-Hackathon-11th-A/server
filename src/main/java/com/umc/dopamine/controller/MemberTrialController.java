@@ -36,4 +36,14 @@ public class MemberTrialController {
             @RequestParam(name = "size", defaultValue = "20") int size) {
         return ApiResponse.ok(trialQueryService.getMyTrials(loginMember.memberId(), page, size));
     }
+
+    @Operation(summary = "내 투표 목록 조회",
+            description = "현재 회원이 투표한 재판을 투표 시각 최신순으로 조회한다. page는 0부터 시작하고 size는 1~50이다.")
+    @GetMapping("/votes")
+    public ApiResponse<PageResponse<TrialCardResponse>> getMyVotedTrials(
+            @LoginMember AuthMember loginMember,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size) {
+        return ApiResponse.ok(trialQueryService.getMyVotedTrials(loginMember.memberId(), page, size));
+    }
 }

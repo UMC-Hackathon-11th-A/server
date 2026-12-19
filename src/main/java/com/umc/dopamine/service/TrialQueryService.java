@@ -147,6 +147,15 @@ public class TrialQueryService {
         return new PageResponse<>(cards, page, size, totalElements, offset + cards.size() < totalElements);
     }
 
+    /** @author 최준혁 */
+    @Transactional(readOnly = true)
+    public PageResponse<TrialCardResponse> getMyVotedTrials(Long memberId, int page, int size) {
+        validatePaging(page, size);
+        var votedTrials = trialRepository.findLatestVotedTrials(memberId, PageRequest.of(page, size));
+        return new PageResponse<>(
+                toCards(votedTrials.getContent(), memberId), page, size, votedTrials.getTotalElements(), votedTrials.hasNext());
+    }
+
     /**
      * 카테고리의 재판 목록을 정렬해서 돌려준다.
      * 인기 점수는 votes·opinions에서 계산하므로 해당 카테고리의 재판을 모두 읽어 메모리에서 정렬한다.
