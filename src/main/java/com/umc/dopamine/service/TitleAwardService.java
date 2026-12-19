@@ -57,6 +57,7 @@ public class TitleAwardService implements ApplicationRunner {
                 titleRepository.save(title);
             }
         }
+        awardQueries.backfillFeaturedTitles();
     }
 
     public String awardAfterVote(Long voterId, Trial trial, TrialDetailResponse detail) {
@@ -134,6 +135,9 @@ public class TitleAwardService implements ApplicationRunner {
         for (TitleRule rule : rules) {
             Title title = titleRepository.findByName(rule.getTitleName()).orElseThrow();
             if (awardQueries.insertAward(memberId, title.getId(), LocalDateTime.now(clock))) {
+                if (granted.isEmpty()) {
+                    awardQueries.selectFirstEarnedTitle(memberId);
+                }
                 granted.add(title.getName());
             }
         }
