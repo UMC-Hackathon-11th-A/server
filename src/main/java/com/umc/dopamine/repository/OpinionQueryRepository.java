@@ -116,6 +116,22 @@ public class OpinionQueryRepository {
                 .single();
     }
 
+    public List<Long> findTopAuthorsForOption(long trialId, long optionId, long minimumLikes) {
+        String select = """
+                WITH candidates AS (
+                    SELECT o.opinion_id, o.trial_id, o.author_id, o.created_at, v.option_id, %s AS like_count
+                """.formatted(ACTIVE_LIKE_COUNT);
+        String topAuthors = """
+                SELECT DISTINCT ranked.author_id FROM ranked
+                WHERE ranked.recommendation_rank <= 3 AND ranked.option_id = :optionId
+                  AND ranked.like_count >= :minimumLikes
+                """;
+        return filteredQuery(select, RANK_CANDIDATES + topAuthors, trialId, null)
+                .param("optionId", optionId)
+                .param("minimumLikes", minimumLikes)
+                .query(Long.class).list();
+    }
+
     /**
      * 현재 페이지에 담긴 재판마다 전체 활성 의견을 기준으로 베스트 여부를 계산한다.
      *

@@ -40,6 +40,7 @@ public class OpinionService {
     private final OpinionRepository opinionRepository;
     private final OpinionLikeRepository opinionLikeRepository;
     private final Clock clock;
+    private final TitleAwardService titleAwardService;
 
     @Transactional
     public OpinionLikeResponse likeOpinion(Long memberId, Long opinionId) {
@@ -58,7 +59,9 @@ public class OpinionService {
         } else if (like.getCancelledAt() != null) {
             like.reactivate(LocalDateTime.now(clock));
         }
-        return likeResponse(opinionId, true);
+        OpinionLikeResponse response = likeResponse(opinionId, true);
+        titleAwardService.awardAfterLike(opinion);
+        return response;
     }
 
     @Transactional

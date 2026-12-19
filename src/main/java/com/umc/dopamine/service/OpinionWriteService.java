@@ -33,6 +33,7 @@ public class OpinionWriteService {
     private final VoteRepository voteRepository;
     private final OpinionRepository opinionRepository;
     private final Clock clock;
+    private final TitleAwardService titleAwardService;
 
     /**
      * 투표한 회원만 의견을 쓸 수 있고, 의견에는 내가 투표한 선택지가 붙는다. 같은 재판에 여러 번 쓸 수 있다.
@@ -56,8 +57,9 @@ public class OpinionWriteService {
 
         Opinion opinion = opinionRepository.save(
                 new Opinion(trialId, memberId, parentOpinionId, body, LocalDateTime.now(clock)));
+        String earnedTitle = titleAwardService.awardAfterOpinion(opinion);
         return new OpinionCreateResponse(opinion.getId(), trialId, parentOpinionId,
-                option.getId(), option.getLabel(), opinion.getBody(), 0, opinion.getCreatedAt());
+                option.getId(), option.getLabel(), opinion.getBody(), 0, opinion.getCreatedAt(), earnedTitle);
     }
 
     /** 부모는 삭제되지 않은 같은 재판의 원댓글이어야 한다. 답글의 답글은 만들 수 없다. */

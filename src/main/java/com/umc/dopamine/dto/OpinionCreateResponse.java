@@ -27,6 +27,9 @@ public record OpinionCreateResponse(
         int likeCount,
 
         @Schema(description = "작성 시각", example = "2026-12-17T11:00:00")
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+
+        @Schema(description = "이번 의견 작성에서 새로 획득한 칭호 이름", example = "프로 참견러", nullable = true)
+        String earnedTitle
 ) {
 }

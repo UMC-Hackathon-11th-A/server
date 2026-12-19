@@ -2,15 +2,22 @@ package com.umc.dopamine.repository;
 
 import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.repository.projection.TrialFeedCandidate;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TrialRepository extends JpaRepository<Trial, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Trial t where t.id = :trialId")
+    Optional<Trial> findByIdForUpdate(@Param("trialId") Long trialId);
 
     @Query("select t from Trial t join fetch t.category")
     List<Trial> findAllWithCategory();
