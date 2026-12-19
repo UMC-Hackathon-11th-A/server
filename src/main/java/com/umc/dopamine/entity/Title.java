@@ -37,4 +37,8 @@ public class Title {
         this.name = name;
         this.conditionText = conditionText;
     }
+
+    public void updateConditionText(String conditionText) {
+        this.conditionText = conditionText;
+    }
 }

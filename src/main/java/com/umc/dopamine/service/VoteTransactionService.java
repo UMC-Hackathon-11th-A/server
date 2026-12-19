@@ -2,10 +2,12 @@ package com.umc.dopamine.service;
 
 import com.umc.dopamine.dto.TrialDetailResponse;
 import com.umc.dopamine.dto.VoteResponse;
-import com.umc.dopamine.entity.Member;
+import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.entity.Vote;
+import com.umc.dopamine.global.exception.BusinessException;
+import com.umc.dopamine.global.exception.ErrorCode;
+import com.umc.dopamine.repository.TrialRepository;
 import jakarta.persistence.EntityManager;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,16 +19,18 @@ public class VoteTransactionService {
 
     private final EntityManager entityManager;
     private final TrialQueryService trialQueryService;
-    private final DemoTitleService demoTitleService;
+    private final TrialRepository trialRepository;
+    private final TitleAwardService titleAwardService;
 
     @Transactional
     public VoteResponse createVote(Long trialId, Long memberId, Long optionId) {
-        Optional<Member> recipient = demoTitleService.lockRecipient(memberId);
+        Trial trial = trialRepository.findByIdForUpdate(trialId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRIAL_NOT_FOUND));
         entityManager.persist(new Vote(trialId, memberId, optionId));
         entityManager.flush();
 
         TrialDetailResponse detail = trialQueryService.readTrialDetail(trialId, memberId);
-        String earnedTitle = recipient.flatMap(member -> demoTitleService.awardAfterVote(member, detail)).orElse(null);
+        String earnedTitle = titleAwardService.awardAfterVote(memberId, trial, detail);
         return new VoteResponse(detail.trialId(), detail.myOptionId(), detail.voteCount(),
                 detail.options().stream()
                         .map(option -> new VoteResponse.Option(
