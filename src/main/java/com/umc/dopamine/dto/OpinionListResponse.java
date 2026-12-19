@@ -13,8 +13,13 @@ public record OpinionListResponse(
         long totalElements,
         boolean hasNext,
         long totalOpinionCount,
-        List<OptionOpinionCount> optionOpinionCounts
+        List<OptionOpinionCount> optionOpinionCounts,
+        List<DeletedParent> deletedParents
 ) {
+
+    /** 현재 페이지의 답글에 연결된 삭제 원댓글의 표시 정보. */
+    public record DeletedParent(Long opinionId, String message) {
+    }
 
     /** 선택지 하나에 투표한 회원이 쓴 활성 의견 수(답글 포함). */
     public record OptionOpinionCount(Long optionId, long opinionCount) {

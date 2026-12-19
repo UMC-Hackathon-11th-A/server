@@ -294,6 +294,41 @@ class OpinionListApiIntegrationTest {
     }
 
     @Test
+    void returnsDeletedParentMetadataAndKeepsExistingReplies() throws Exception {
+        insertOpinion(80, authorId, 1, true, 12);
+        insertOpinion(81, viewerId, 2, false, 0);
+        insertOpinion(82, viewerId, 3, false, 0);
+        insertOpinion(83, authorId, 4, true, 0);
+        jdbc.update("UPDATE opinions SET parent_opinion_id = 80 WHERE opinion_id IN (81, 82)");
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.totalOpinionCount").value(2))
+                .andExpect(jsonPath("$.data.content.length()").value(2))
+                .andExpect(jsonPath("$.data.content[0].opinionId").value(82))
+                .andExpect(jsonPath("$.data.content[0].parentOpinionId").value(80))
+                .andExpect(jsonPath("$.data.content[1].opinionId").value(81))
+                .andExpect(jsonPath("$.data.deletedParents.length()").value(1))
+                .andExpect(jsonPath("$.data.deletedParents[0].opinionId").value(80))
+                .andExpect(jsonPath("$.data.deletedParents[0].message").value("삭제된 의견입니다"))
+                .andExpect(jsonPath("$.data.deletedParents[0].body").doesNotExist())
+                .andExpect(jsonPath("$.data.deletedParents[0].authorNickname").doesNotExist());
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken)
+                        .param("parentOpinionId", "80").param("size", "1").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[0].opinionId").value(82))
+                .andExpect(jsonPath("$.data.deletedParents[0].opinionId").value(80));
+
+        mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, bearerToken).param("parentOpinionId", "83"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0))
+                .andExpect(jsonPath("$.data.deletedParents.length()").value(0));
+    }
+
+    @Test
     void rejectsReplyListForMissingOrInvalidParent() throws Exception {
         insertOpinion(80, authorId, 1, false, 0);
         insertOpinion(81, viewerId, 2, false, 0);

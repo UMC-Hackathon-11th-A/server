@@ -4,6 +4,7 @@ import com.umc.dopamine.dto.MyOpinionItem;
 import com.umc.dopamine.dto.OpinionLikeResponse;
 import com.umc.dopamine.dto.OpinionListItem;
 import com.umc.dopamine.dto.OpinionListResponse;
+import com.umc.dopamine.dto.OpinionListResponse.DeletedParent;
 import com.umc.dopamine.dto.OpinionListResponse.OptionOpinionCount;
 import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.entity.OpinionLike;
@@ -22,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -116,7 +118,24 @@ public class OpinionService {
                 : opinionQueryRepository.findPage(
                         trialId, optionId, parentOpinionId, memberId, latestFirst, size, offset);
         return new OpinionListResponse(content, page, size, totalElements, offset + size < totalElements,
-                opinionQueryRepository.countByTrial(trialId, null, null), countByOption(trialId));
+                opinionQueryRepository.countByTrial(trialId, null, null), countByOption(trialId),
+                findDeletedParents(trialId, content));
+    }
+
+    private List<DeletedParent> findDeletedParents(long trialId, List<OpinionListItem> content) {
+        List<Long> parentIds = content.stream()
+                .map(OpinionListItem::parentOpinionId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (parentIds.isEmpty()) {
+            return List.of();
+        }
+        return opinionRepository.findAllById(parentIds).stream()
+                .filter(parent -> parent.getTrialId().equals(trialId)
+                        && !parent.isReply() && parent.getDeletedAt() != null)
+                .map(parent -> new DeletedParent(parent.getId(), "삭제된 의견입니다"))
+                .toList();
     }
 
     /** 표시 순서대로 모든 선택지의 의견 수를 돌려준다. 의견이 없는 선택지는 0이다. */
@@ -127,10 +146,9 @@ public class OpinionService {
                 .toList();
     }
 
-    /** 답글 목록의 부모는 삭제되지 않은 같은 재판의 원댓글이어야 한다. */
+    /** 삭제된 원댓글의 기존 답글도 조회할 수 있다. */
     private void validateParent(Long trialId, Long parentOpinionId) {
         Opinion parent = opinionRepository.findById(parentOpinionId)
-                .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.OPINION_NOT_FOUND));
         if (!parent.getTrialId().equals(trialId) || parent.isReply()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "부모 의견은 같은 재판의 원댓글이어야 합니다.");
