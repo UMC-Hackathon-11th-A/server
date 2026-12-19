@@ -42,7 +42,8 @@ public class FeedController {
     }
 
     @Operation(summary = "숏폼 피드 조회",
-            description = "우선 카드 최대 7장과 무작위 카드 최대 3장을 반환한다. 다음 페이지는 nextCursor로 조회한다.")
+            description = "로그인 회원이 아직 투표하지 않은 재판만 인기와 최신성을 반영한 순서로 최대 10장 반환한다. "
+                    + "다음 페이지는 nextCursor로 연속 조회한다. 조회할 재판을 모두 소진하면 nextCursor는 null이다.")
     @GetMapping("/shorts")
     public ApiResponse<ShortFeedResponse> getShorts(
             @LoginMember AuthMember loginMember,

@@ -3,7 +3,6 @@ package com.umc.dopamine.repository;
 import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.repository.projection.TrialFeedCandidate;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -29,10 +28,21 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
             select t.id as trialId, t.createdAt as createdAt
             from Trial t
             where (:categoryId is null or t.category.id = :categoryId)
-              and t.createdAt <= :cutoff
+              and not exists (
+                  select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
+              )
             """)
     List<TrialFeedCandidate> findFeedCandidates(
-            @Param("categoryId") Long categoryId, @Param("cutoff") LocalDateTime cutoff);
+            @Param("categoryId") Long categoryId, @Param("memberId") Long memberId);
+
+    @Query("""
+            select t.id from Trial t
+            where t.id in :trialIds
+              and not exists (
+                  select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
+              )
+            """)
+    List<Long> findUnvotedFeedIds(@Param("trialIds") List<Long> trialIds, @Param("memberId") Long memberId);
 
     @Query("select t from Trial t join fetch t.category where t.category.id = :categoryId")
     List<Trial> findAllByCategoryId(@Param("categoryId") Long categoryId);

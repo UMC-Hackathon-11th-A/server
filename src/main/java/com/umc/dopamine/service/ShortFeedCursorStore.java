@@ -26,7 +26,7 @@ public class ShortFeedCursorStore {
     private static final int MAX_SNAPSHOTS = 256;
 
     private final Clock clock;
-    private final LinkedHashMap<UUID, Snapshot> snapshots = new LinkedHashMap<>();
+    private final LinkedHashMap<UUID, Snapshot> snapshots = new LinkedHashMap<>(16, 0.75f, true);
 
     synchronized Page firstPage(long memberId, Long categoryId, List<Long> trialIds) {
         if (trialIds.size() <= PAGE_SIZE) {
@@ -41,29 +41,35 @@ public class ShortFeedCursorStore {
         UUID snapshotId = UUID.randomUUID();
         Snapshot snapshot = new Snapshot(memberId, categoryId, List.copyOf(trialIds), now.plus(CURSOR_VALIDITY));
         snapshots.put(snapshotId, snapshot);
-        return pageOf(snapshotId, snapshot, 0);
+        return new Page(snapshot.trialIds().subList(0, PAGE_SIZE), token(snapshotId, PAGE_SIZE));
     }
 
-    synchronized Page nextPage(long memberId, Long categoryId, String token) {
+    synchronized Window resume(long memberId, Long categoryId, String token) {
         Cursor cursor = Cursor.parse(token);
         Snapshot snapshot = snapshots.get(cursor.snapshotId());
-        if (snapshot == null || !snapshot.expiresAt().isAfter(clock.instant())
+        Instant now = clock.instant();
+        if (snapshot == null || !snapshot.expiresAt().isAfter(now)
                 || snapshot.memberId() != memberId
                 || (categoryId != null && !categoryId.equals(snapshot.categoryId()))
                 || cursor.offset() >= snapshot.trialIds().size()) {
             throw new BusinessException(ErrorCode.INVALID_CURSOR);
         }
-        return pageOf(cursor.snapshotId(), snapshot, cursor.offset());
+        snapshots.put(cursor.snapshotId(),
+                new Snapshot(snapshot.memberId(), snapshot.categoryId(), snapshot.trialIds(), now.plus(CURSOR_VALIDITY)));
+        return new Window(cursor.snapshotId(), snapshot.trialIds(), cursor.offset());
     }
 
-    private Page pageOf(UUID snapshotId, Snapshot snapshot, int offset) {
-        List<Long> trialIds = snapshot.trialIds();
-        int end = offset + Math.min(PAGE_SIZE, trialIds.size() - offset);
-        String nextCursor = end < trialIds.size() ? snapshotId + "." + end : null;
-        return new Page(trialIds.subList(offset, end), nextCursor);
+    private static String token(UUID snapshotId, int offset) {
+        return snapshotId + "." + offset;
     }
 
     record Page(List<Long> trialIds, String nextCursor) {
+    }
+
+    record Window(UUID snapshotId, List<Long> trialIds, int offset) {
+        Page page(List<Long> visibleIds, int nextOffset) {
+            return new Page(visibleIds, nextOffset < trialIds.size() ? token(snapshotId, nextOffset) : null);
+        }
     }
 
     private record Snapshot(long memberId, Long categoryId, List<Long> trialIds, Instant expiresAt) {
@@ -79,7 +85,7 @@ public class ShortFeedCursorStore {
             try {
                 UUID snapshotId = UUID.fromString(parts[0]);
                 int offset = Integer.parseInt(parts[1]);
-                if (offset <= 0 || offset % PAGE_SIZE != 0) {
+                if (offset < PAGE_SIZE) {
                     throw new BusinessException(ErrorCode.INVALID_CURSOR);
                 }
                 return new Cursor(snapshotId, offset);

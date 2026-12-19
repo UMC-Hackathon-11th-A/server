@@ -10,12 +10,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.Iterator;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +28,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class FeedService {
 
-    private static final int RANDOM_CARD_COUNT = 3;
-    private static final int PRIORITY_CARD_COUNT = ShortFeedCursorStore.PAGE_SIZE - RANDOM_CARD_COUNT;
+    private static final int SCAN_BATCH_SIZE = 40;
+    private static final int RANK_BATCH_SIZE = 500;
     private static final Duration FRESHNESS_WINDOW = Duration.ofHours(24);
-    private static final double MAX_FRESHNESS_SCORE = 5.0;
+    private static final double POPULARITY_WEIGHT = 0.52;
+    private static final double FRESHNESS_WEIGHT = 0.48;
+    private static final double POPULARITY_HALF_SCORE = 10.0;
     private static final Comparator<RankedTrial> PRIORITY_ORDER = Comparator.comparingDouble(RankedTrial::score)
             .thenComparing(RankedTrial::createdAt)
             .thenComparing(RankedTrial::trialId)
@@ -51,59 +52,63 @@ public class FeedService {
             throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
         }
         ShortFeedCursorStore.Page page = cursor == null
-                ? cursorStore.firstPage(memberId, categoryId, arrangePages(rankCandidates(categoryId)))
-                : cursorStore.nextPage(memberId, categoryId, cursor);
+                ? cursorStore.firstPage(memberId, categoryId, rankCandidates(memberId, categoryId))
+                : nextUnvotedPage(memberId, cursorStore.resume(memberId, categoryId, cursor));
         return new ShortFeedResponse(trialQueryService.getCardsInOrder(page.trialIds(), memberId), page.nextCursor());
     }
 
-    private List<Long> rankCandidates(Long categoryId) {
+    private List<Long> rankCandidates(Long memberId, Long categoryId) {
         LocalDateTime cutoff = LocalDateTime.now(clock);
-        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, cutoff);
+        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, memberId);
         List<Long> trialIds = candidates.stream().map(TrialFeedCandidate::getTrialId).toList();
-        Map<Long, Double> popularityScores = popularityScoreCalculator.calculate(trialIds);
+        Map<Long, Double> popularityScores = new HashMap<>();
+        for (int start = 0; start < trialIds.size(); start += RANK_BATCH_SIZE) {
+            int end = start + Math.min(RANK_BATCH_SIZE, trialIds.size() - start);
+            popularityScores.putAll(popularityScoreCalculator.calculate(trialIds.subList(start, end)));
+        }
 
         return candidates.stream()
                 .map(candidate -> new RankedTrial(
                         candidate.getTrialId(),
                         candidate.getCreatedAt(),
-                        popularityScores.getOrDefault(candidate.getTrialId(), 0.0)
-                                + freshnessScore(candidate.getCreatedAt(), cutoff)))
+                        rankScore(popularityScores.getOrDefault(candidate.getTrialId(), 0.0),
+                                candidate.getCreatedAt(), cutoff)))
                 .sorted(PRIORITY_ORDER)
                 .map(RankedTrial::trialId)
                 .toList();
     }
 
-    private double freshnessScore(LocalDateTime createdAt, LocalDateTime cutoff) {
-        double ageSeconds = Duration.between(createdAt, cutoff).toMillis() / 1000.0;
+    static double rankScore(double popularity, LocalDateTime createdAt, LocalDateTime cutoff) {
+        double ageSeconds = Math.max(0, Duration.between(createdAt, cutoff).toMillis() / 1000.0);
         double freshness = Math.max(0.0, 1.0 - ageSeconds / FRESHNESS_WINDOW.toSeconds());
-        return MAX_FRESHNESS_SCORE * freshness;
+        double normalizedPopularity = popularity / (popularity + POPULARITY_HALF_SCORE);
+        return POPULARITY_WEIGHT * normalizedPopularity + FRESHNESS_WEIGHT * freshness;
     }
 
     /**
-     * 우선 순서와 무작위 순서에서 이미 고른 재판을 건너뛰며 한 묶음씩 구성한다.
+     * 스냅샷을 만들고 나서 투표했거나 사라진 재판을 건너뛴다.
+     * 다음 노출 후보까지 찾고 나면 그 위치를 커서로 반환한다.
      *
      * @author 최준혁
      */
-    private List<Long> arrangePages(List<Long> rankedIds) {
-        LinkedHashSet<Long> remaining = new LinkedHashSet<>(rankedIds);
-        List<Long> shuffledIds = new ArrayList<>(rankedIds);
-        Collections.shuffle(shuffledIds);
-        Iterator<Long> randomIds = shuffledIds.iterator();
-        List<Long> orderedIds = new ArrayList<>(rankedIds.size());
-
-        while (!remaining.isEmpty()) {
-            for (int i = 0; i < PRIORITY_CARD_COUNT && !remaining.isEmpty(); i++) {
-                orderedIds.add(remaining.removeFirst());
-            }
-            for (int selected = 0; selected < RANDOM_CARD_COUNT && !remaining.isEmpty();) {
-                Long trialId = randomIds.next();
-                if (remaining.remove(trialId)) {
-                    orderedIds.add(trialId);
-                    selected++;
+    private ShortFeedCursorStore.Page nextUnvotedPage(Long memberId, ShortFeedCursorStore.Window window) {
+        List<Long> trialIds = window.trialIds();
+        List<Long> visibleIds = new ArrayList<>(ShortFeedCursorStore.PAGE_SIZE);
+        for (int start = window.offset(); start < trialIds.size();) {
+            int end = start + Math.min(SCAN_BATCH_SIZE, trialIds.size() - start);
+            Set<Long> eligible = Set.copyOf(trialRepository.findUnvotedFeedIds(trialIds.subList(start, end), memberId));
+            for (int index = start; index < end; index++) {
+                Long trialId = trialIds.get(index);
+                if (eligible.contains(trialId)) {
+                    if (visibleIds.size() == ShortFeedCursorStore.PAGE_SIZE) {
+                        return window.page(visibleIds, index);
+                    }
+                    visibleIds.add(trialId);
                 }
             }
+            start = end;
         }
-        return orderedIds;
+        return window.page(visibleIds, trialIds.size());
     }
 
     private record RankedTrial(Long trialId, LocalDateTime createdAt, double score) {
