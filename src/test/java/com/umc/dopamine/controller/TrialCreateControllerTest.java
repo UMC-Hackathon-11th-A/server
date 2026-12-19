@@ -70,8 +70,26 @@ class TrialCreateControllerTest {
     }
 
     @Test
-    void 제목이_5자_미만이면_INVALID_INPUT() throws Exception {
-        requestCreate("{\"categoryId\":" + categoryId + ",\"title\":\"짧음\",\"body\":\"" + VALID_CONTENT + "\","
+    void 제목_2자와_본문_1자를_앞뒤_공백을_제외하고_저장한다() throws Exception {
+        requestCreate("""
+                {
+                  "categoryId": %d,
+                  "title": " 질문 ",
+                  "body": " 응 ",
+                  "options": [{"label": "A"}, {"label": "B"}]
+                }
+                """.formatted(categoryId))
+                .andExpect(status().isCreated());
+
+        assertThat(trialRepository.findAll()).singleElement().satisfies(trial -> {
+            assertThat(trial.getTitle()).isEqualTo("질문");
+            assertThat(trial.getBody()).isEqualTo("응");
+        });
+    }
+
+    @Test
+    void 제목이_2자_미만이면_INVALID_INPUT() throws Exception {
+        requestCreate("{\"categoryId\":" + categoryId + ",\"title\":\" 짧 \",\"body\":\"" + VALID_CONTENT + "\","
                 + "\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))

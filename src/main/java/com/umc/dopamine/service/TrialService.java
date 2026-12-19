@@ -23,9 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TrialService {
 
-    private static final int TITLE_MIN_LENGTH = 5;
+    private static final int TITLE_MIN_LENGTH = 2;
     private static final int TITLE_MAX_LENGTH = 40;
-    private static final int CONTENT_MIN_LENGTH = 10;
+    private static final int CONTENT_MIN_LENGTH = 1;
     private static final int CONTENT_MAX_LENGTH = 2000;
     private static final int LABEL_MAX_LENGTH = 80;
 
@@ -58,7 +58,9 @@ public class TrialService {
                 && title != null && title.length() >= TITLE_MIN_LENGTH && title.length() <= TITLE_MAX_LENGTH
                 && content != null && content.length() >= CONTENT_MIN_LENGTH && content.length() <= CONTENT_MAX_LENGTH;
         if (!valid) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "제목은 5~40자, 본문은 10~2000자로 입력해 주세요.");
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    "제목은 %d~%d자, 본문은 %d~%d자로 입력해 주세요."
+                            .formatted(TITLE_MIN_LENGTH, TITLE_MAX_LENGTH, CONTENT_MIN_LENGTH, CONTENT_MAX_LENGTH));
         }
     }
 

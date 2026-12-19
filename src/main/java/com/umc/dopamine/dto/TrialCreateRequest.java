@@ -19,10 +19,12 @@ public record TrialCreateRequest(
         @Schema(description = "카테고리 번호", example = "2")
         Long categoryId,
 
-        @Schema(description = "재판 질문, 5~40자", example = "카톡 읽씹 3시간, 이별 사유 된다?")
+        @Schema(description = "앞뒤 공백을 제외한 재판 질문", minLength = 2, maxLength = 40,
+                example = "카톡 읽씹 3시간, 이별 사유 된다?")
         String title,
 
-        @Schema(description = "본문, 10~2000자", example = "사귄 지 200일 된 애인이 제 카톡을 3시간째 읽고 답이 없어요.")
+        @Schema(description = "앞뒤 공백을 제외한 본문", minLength = 1, maxLength = 2000,
+                example = "ㅈㄱㄴ")
         String body,
 
         @ArraySchema(minItems = 2, maxItems = 2,
