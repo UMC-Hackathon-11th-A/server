@@ -71,4 +71,17 @@ public class TrialController {
             @LoginMember AuthMember loginMember, @PathVariable Long trialId) {
         return ApiResponse.ok(trialQueryService.getTrialDetail(trialId, loginMember.memberId()));
     }
+
+    /**
+     * 다음 숏폼 카드를 준비할 때 조회수 집계 없이 재판을 읽는다.
+     *
+     * @author 최준혁
+     */
+    @Operation(summary = "재판 미리보기",
+            description = "조회수를 올리지 않는다. 투표 전에는 선택지별 득표 수와 득표율을 공개하지 않는다.")
+    @GetMapping("/{trialId}/preview")
+    public ApiResponse<TrialDetailResponse> previewTrial(
+            @LoginMember AuthMember loginMember, @PathVariable Long trialId) {
+        return ApiResponse.ok(trialQueryService.readTrialDetail(trialId, loginMember.memberId()));
+    }
 }

@@ -68,6 +68,24 @@ class TrialDetailControllerTest {
     }
 
     @Test
+    void 미리보기는_조회수를_올리지_않고_투표_전_선택지별_결과를_숨긴다() throws Exception {
+        vote(101L, first);
+
+        mockMvc.perform(get("/api/trials/{trialId}/preview", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.body").value(body))
+                .andExpect(jsonPath("$.data.viewCount").value(0))
+                .andExpect(jsonPath("$.data.options[0].voteCount").value(nullValue()))
+                .andExpect(jsonPath("$.data.options[0].voteRatio").value(nullValue()));
+
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.viewCount").value(1));
+    }
+
+    @Test
     void 투표_전에는_본문과_전체_투표수는_보이고_선택지별_결과는_null이다() throws Exception {
         vote(101L, first);
         vote(102L, first);
