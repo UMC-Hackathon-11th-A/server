@@ -17,8 +17,10 @@ import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.entity.TrialOption;
 import com.umc.dopamine.entity.Vote;
 import com.umc.dopamine.repository.CategoryRepository;
+import com.umc.dopamine.repository.FeaturedTitleRepository;
 import com.umc.dopamine.repository.MemberTitleRepository;
 import com.umc.dopamine.repository.OpinionRepository;
+import com.umc.dopamine.repository.TitleAwardQueryRepository;
 import com.umc.dopamine.repository.TitleRepository;
 import com.umc.dopamine.repository.TrialOptionRepository;
 import com.umc.dopamine.repository.TrialRepository;
@@ -50,6 +52,8 @@ class TitleAwardControllerTest {
     @Autowired private TrialOptionRepository trialOptionRepository;
     @Autowired private VoteRepository voteRepository;
     @Autowired private TitleRepository titleRepository;
+    @Autowired private FeaturedTitleRepository featuredTitleRepository;
+    @Autowired private TitleAwardQueryRepository awardQueries;
     @Autowired private MemberTitleRepository memberTitleRepository;
     @Autowired private OpinionRepository opinionRepository;
 
@@ -68,11 +72,14 @@ class TitleAwardControllerTest {
                 .andExpect(jsonPath("$.data.titles[?(@.earned == true)]", hasSize(0)));
         List<TrialOption> options = createTrial();
         vote(options.getFirst()).andExpect(jsonPath("$.data.earnedTitle").value("아묻따!"));
+        Long firstTitleId = earnedTitle("아묻따!").getId().titleId();
+        expectFeaturedTitle(firstTitleId);
         LocalDateTime firstEarnedAt = earnedTitle("아묻따!").getEarnedAt();
         vote(createTrial().getFirst()).andExpect(jsonPath("$.data.earnedTitle").value(nullValue()));
 
         long trialId = options.getFirst().getTrial().getId();
         writeOpinion(trialId).andExpect(jsonPath("$.data.earnedTitle").value("프로 참견러"));
+        expectFeaturedTitle(firstTitleId);
         LocalDateTime secondEarnedAt = earnedTitle("프로 참견러").getEarnedAt();
         writeOpinion(trialId).andExpect(jsonPath("$.data.earnedTitle").value(nullValue()));
 
@@ -85,6 +92,27 @@ class TitleAwardControllerTest {
                         .value(contains("의견 1개 작성")))
                 .andExpect(jsonPath("$.data.titles[?(@.name == '프로 참견러')].earned")
                         .value(contains(true)));
+        Long secondTitleId = earnedTitle("프로 참견러").getId().titleId();
+        mvc.perform(put("/api/members/me/featured-title")
+                        .header(HttpHeaders.AUTHORIZATION, member.authorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titleId\":%d}".formatted(secondTitleId)))
+                .andExpect(status().isOk());
+        vote(createTrial().getFirst());
+        awardQueries.backfillFeaturedTitles();
+        expectFeaturedTitle(secondTitleId);
+    }
+
+    @Test
+    void 기존_회원의_비어있는_대표_칭호만_첫_획득_칭호로_채운다() throws Exception {
+        List<TrialOption> options = createTrial();
+        vote(options.getFirst());
+        writeOpinion(options.getFirst().getTrial().getId());
+        featuredTitleRepository.deleteById(member.memberId());
+        featuredTitleRepository.flush();
+
+        awardQueries.backfillFeaturedTitles();
+        expectFeaturedTitle(earnedTitle("아묻따!").getId().titleId());
     }
 
     @Test
@@ -208,5 +236,11 @@ class TitleAwardControllerTest {
     private MemberTitle earnedTitle(String name) {
         Long titleId = titleRepository.findByName(name).orElseThrow().getId();
         return memberTitleRepository.findById(new MemberTitleId(member.memberId(), titleId)).orElseThrow();
+    }
+
+    private void expectFeaturedTitle(Long titleId) throws Exception {
+        mvc.perform(get("/api/members/me/titles").header(HttpHeaders.AUTHORIZATION, member.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.featuredTitleId").value(titleId));
     }
 }
