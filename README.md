@@ -118,6 +118,18 @@ REFRESH_COOKIE_SECURE=true
 
 > 운영처럼 프론트(예: Vercel)와 API 도메인이 다르면 `CORS_ALLOWED_ORIGINS` 에 프론트 Origin 을, `REFRESH_COOKIE_SAME_SITE=None` 을 설정하고 API 를 HTTPS 로 제공해야 합니다. 서버는 nginx 같은 프록시 뒤에서 `X-Forwarded-*` 헤더로 원래 스킴(HTTPS)을 인식합니다(`server.forward-headers-strategy: framework`).
 
+### 발표 시연용 칭호
+
+시연 서버에 `DEMO_TITLES_ENABLED=true`를 설정하면 재배포 후 아래 칭호를 자동 지급합니다.
+
+| 칭호 | 시연에서 획득하는 방법 |
+| --- | --- |
+| 아묻따! | 아직 의견을 쓰지 않은 계정으로 앞서는 선택지에 투표합니다. 투표가 없는 재판에 첫 표를 던져도 됩니다. |
+| 독고다이 | 한 선택지에 2표가 들어간 재판에서 반대쪽에 투표해 2 대 1을 만듭니다. |
+| 프로 참견러 | 투표한 재판에 첫 의견을 작성합니다. |
+
+투표·의견 작성 응답의 `earnedTitle`에는 그 요청에서 처음 획득한 칭호만 들어갑니다. 획득한 칭호는 마이페이지의 칭호 화면에서 확인하고 대표 칭호로 선택할 수 있습니다. 설정 기본값은 `false`이며 시연용 지급만 제어합니다. 획득 기록을 보존하므로 시연에는 별도의 데이터베이스를 사용합니다.
+
 ## 폴더 구조
 
 ```text

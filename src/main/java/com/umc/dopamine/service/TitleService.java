@@ -28,6 +28,7 @@ public class TitleService {
     private final TitleRepository titleRepository;
     private final MemberTitleRepository memberTitleRepository;
     private final FeaturedTitleRepository featuredTitleRepository;
+    private final DemoTitleService demoTitleService;
 
     @Transactional(readOnly = true)
     public TitleListResponse getTitles(Long memberId) {
@@ -45,6 +46,7 @@ public class TitleService {
     }
 
     private Item toItem(Title title, LocalDateTime earnedAt) {
-        return new Item(title.getId(), title.getName(), title.getConditionText(), earnedAt != null, earnedAt);
+        return new Item(title.getId(), title.getName(), demoTitleService.getConditionText(title),
+                earnedAt != null, earnedAt);
     }
 }
