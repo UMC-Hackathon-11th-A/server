@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -50,6 +51,17 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
             order by t.createdAt desc, t.id desc
             """)
     List<Trial> findLatestByAuthorId(@Param("authorId") Long authorId, Pageable pageable);
+
+    @Query(value = """
+            select t from Vote v join Trial t on t.id = v.id.trialId
+            join fetch t.category
+            where v.id.voterId = :memberId
+            order by v.votedAt desc, t.id desc
+            """, countQuery = """
+            select count(t) from Vote v join Trial t on t.id = v.id.trialId
+            where v.id.voterId = :memberId
+            """)
+    Page<Trial> findLatestVotedTrials(@Param("memberId") Long memberId, Pageable pageable);
 
     /** 제목에 keyword가 들어간 재판. categoryId가 null이면 전체 카테고리에서 찾는다. keyword의 와일드카드는 미리 이스케이프(\\)해서 넘긴다. */
     @Query("""
