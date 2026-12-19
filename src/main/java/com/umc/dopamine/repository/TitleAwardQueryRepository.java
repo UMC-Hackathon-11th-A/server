@@ -80,4 +80,35 @@ public class TitleAwardQueryRepository {
                 .param("earnedAt", earnedAt)
                 .update() == 1;
     }
+
+    public void selectFirstEarnedTitle(Long memberId) {
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO featured_titles (member_id, title_id)
+                        SELECT member_id, title_id FROM member_titles
+                        WHERE member_id = :memberId
+                        ORDER BY earned_at, title_id
+                        LIMIT 1
+                        """)
+                .param("memberId", memberId)
+                .update();
+    }
+
+    /** 기존 획득 이력이 있는 회원에게도 대표 칭호가 비어 있으면 첫 칭호를 선택한다. */
+    public void backfillFeaturedTitles() {
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO featured_titles (member_id, title_id)
+                        SELECT ranked.member_id, ranked.title_id
+                        FROM (
+                            SELECT mt.member_id, mt.title_id,
+                                   ROW_NUMBER() OVER (
+                                       PARTITION BY mt.member_id ORDER BY mt.earned_at, mt.title_id
+                                   ) AS first_rank
+                            FROM member_titles mt
+                            JOIN members m ON m.member_id = mt.member_id AND m.deleted_at IS NULL
+                            LEFT JOIN featured_titles f ON f.member_id = mt.member_id
+                            WHERE f.member_id IS NULL
+                        ) ranked
+                        WHERE ranked.first_rank = 1
+                        """).update();
+    }
 }
