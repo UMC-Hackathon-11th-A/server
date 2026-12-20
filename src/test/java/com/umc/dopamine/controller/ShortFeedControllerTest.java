@@ -49,7 +49,7 @@ class ShortFeedControllerTest {
     }
 
     @Test
-    void 이미_투표한_인기_재판을_빼고_남은_재판만_정렬한다() throws Exception {
+    void 미투표_재판_두_장을_먼저_보여주고_투표한_재판을_같은_페이지에_이어서_보여준다() throws Exception {
         Trial voted = saveTrial("투표 완료");
         Trial popular = saveTrial("인기 재판");
         Trial newest = saveTrial("최신 재판");
@@ -60,8 +60,41 @@ class ShortFeedControllerTest {
 
         String response = getPage(null);
 
-        assertThat(trialIds(response)).containsExactly(popular.getId(), newest.getId());
+        assertThat(trialIds(response)).containsExactly(popular.getId(), newest.getId(), voted.getId());
+        assertThat(JsonPath.<List<Boolean>>read(response, "$.data.content[*].voted"))
+                .containsExactly(false, false, true);
         assertThat(cursor(response)).isNull();
+    }
+
+    @Test
+    void 다음_페이지에서_남은_미투표_재판을_먼저_읽고_투표한_재판까지_이어서_반환한다() throws Exception {
+        List<Long> unvotedIds = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            unvotedIds.add(saveTrial("미투표 카드 " + index).getId());
+        }
+
+        List<Long> votedIds = new ArrayList<>();
+        for (int index = 0; index < 11; index++) {
+            Trial trial = saveTrial("투표 완료 카드 " + index);
+            voteRepository.save(new Vote(trial.getId(), viewer.memberId(), 101L));
+            votedIds.add(trial.getId());
+        }
+
+        String first = getPage(null);
+        assertThat(trialIds(first)).containsExactlyElementsOf(unvotedIds.reversed().subList(0, 10));
+        assertThat(cursor(first)).isNotNull();
+
+        String second = getPage(cursor(first));
+        List<Long> expectedSecond = new ArrayList<>(unvotedIds.reversed().subList(10, 12));
+        expectedSecond.addAll(votedIds.reversed().subList(0, 8));
+        assertThat(trialIds(second)).containsExactlyElementsOf(expectedSecond);
+        assertThat(JsonPath.<List<Boolean>>read(second, "$.data.content[*].voted"))
+                .containsExactly(false, false, true, true, true, true, true, true, true, true);
+        assertThat(cursor(second)).isNotNull();
+
+        String third = getPage(cursor(second));
+        assertThat(trialIds(third)).containsExactlyElementsOf(votedIds.reversed().subList(8, 11));
+        assertThat(cursor(third)).isNull();
     }
 
     @Test
@@ -127,7 +160,11 @@ class ShortFeedControllerTest {
         assertThat(cursor(second)).isNull();
 
         Trial unvoted = saveTrial("새 미투표 재판");
-        assertThat(trialIds(getPage(null))).containsExactly(unvoted.getId());
+        String reopened = getPage(null);
+        assertThat(trialIds(reopened).getFirst()).isEqualTo(unvoted.getId());
+        assertThat(JsonPath.<List<Boolean>>read(reopened, "$.data.content[*].voted"))
+                .containsExactly(false, true, true, true, true, true, true, true, true, true);
+        assertThat(cursor(reopened)).isNotNull();
     }
 
     @Test

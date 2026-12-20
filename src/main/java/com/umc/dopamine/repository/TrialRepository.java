@@ -26,15 +26,15 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
     List<Trial> findAllWithCategoryByIds(@Param("trialIds") List<Long> trialIds);
 
     @Query("""
-            select t.id as trialId, t.createdAt as createdAt
+            select t.id as trialId, t.createdAt as createdAt,
+                   case when exists (
+                       select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
+                   ) then true else false end as voted
             from Trial t
             where (:categoryId is null or t.category.id = :categoryId)
-              and (case when exists (
-                  select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
-              ) then true else false end) = :voted
             """)
     List<TrialFeedCandidate> findFeedCandidates(
-            @Param("categoryId") Long categoryId, @Param("memberId") Long memberId, @Param("voted") boolean voted);
+            @Param("categoryId") Long categoryId, @Param("memberId") Long memberId);
 
     @Query("""
             select t.id from Trial t

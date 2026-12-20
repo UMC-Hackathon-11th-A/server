@@ -34,10 +34,12 @@ public class FeedService {
     private static final double POPULARITY_WEIGHT = 0.52;
     private static final double FRESHNESS_WEIGHT = 0.48;
     private static final double POPULARITY_HALF_SCORE = 10.0;
-    private static final Comparator<RankedTrial> PRIORITY_ORDER = Comparator.comparingDouble(RankedTrial::score)
+    private static final Comparator<RankedTrial> SCORE_ORDER = Comparator.comparingDouble(RankedTrial::score)
             .thenComparing(RankedTrial::createdAt)
             .thenComparing(RankedTrial::trialId)
             .reversed();
+    private static final Comparator<RankedTrial> PRIORITY_ORDER = Comparator.comparing(RankedTrial::voted)
+            .thenComparing(SCORE_ORDER);
 
     private final Clock clock;
     private final CategoryRepository categoryRepository;
@@ -58,12 +60,9 @@ public class FeedService {
     }
 
     private ShortFeedCursorStore.Page firstPage(Long memberId, Long categoryId) {
-        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, memberId, false);
-        boolean reviewVoted = candidates.isEmpty();
-        if (reviewVoted) {
-            candidates = trialRepository.findFeedCandidates(categoryId, memberId, true);
-        }
-        return cursorStore.firstPage(memberId, categoryId, reviewVoted, rankCandidates(candidates));
+        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, memberId);
+        int unvotedCount = (int) candidates.stream().filter(candidate -> !candidate.getVoted()).count();
+        return cursorStore.firstPage(memberId, categoryId, rankCandidates(candidates), unvotedCount);
     }
 
     private List<Long> rankCandidates(List<TrialFeedCandidate> candidates) {
@@ -80,7 +79,8 @@ public class FeedService {
                         candidate.getTrialId(),
                         candidate.getCreatedAt(),
                         rankScore(popularityScores.getOrDefault(candidate.getTrialId(), 0.0),
-                                candidate.getCreatedAt(), cutoff)))
+                                candidate.getCreatedAt(), cutoff),
+                        candidate.getVoted()))
                 .sorted(PRIORITY_ORDER)
                 .map(RankedTrial::trialId)
                 .toList();
@@ -95,7 +95,7 @@ public class FeedService {
 
     /**
      * 스냅샷의 투표 상태와 달라졌거나 사라진 재판을 건너뛴다.
-     * 현재 조회 조건에 맞는 다음 후보의 위치를 커서로 반환한다.
+     * 미투표 구간을 다 읽으면 같은 페이지에서 투표 완료 구간을 이어서 확인한다.
      *
      * @author 최준혁
      */
@@ -103,9 +103,11 @@ public class FeedService {
         List<Long> trialIds = window.trialIds();
         List<Long> visibleIds = new ArrayList<>(ShortFeedCursorStore.PAGE_SIZE);
         for (int start = window.offset(); start < trialIds.size();) {
-            int end = start + Math.min(SCAN_BATCH_SIZE, trialIds.size() - start);
+            boolean voted = start >= window.unvotedCount();
+            int groupEnd = voted ? trialIds.size() : window.unvotedCount();
+            int end = start + Math.min(SCAN_BATCH_SIZE, groupEnd - start);
             Set<Long> eligible = Set.copyOf(trialRepository.findFeedIdsByVoteStatus(
-                    trialIds.subList(start, end), memberId, window.reviewVoted()));
+                    trialIds.subList(start, end), memberId, voted));
             for (int index = start; index < end; index++) {
                 Long trialId = trialIds.get(index);
                 if (eligible.contains(trialId)) {
@@ -120,6 +122,6 @@ public class FeedService {
         return window.page(visibleIds, trialIds.size());
     }
 
-    private record RankedTrial(Long trialId, LocalDateTime createdAt, double score) {
+    private record RankedTrial(Long trialId, LocalDateTime createdAt, double score, boolean voted) {
     }
 }
