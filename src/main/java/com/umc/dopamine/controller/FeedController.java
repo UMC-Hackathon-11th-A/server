@@ -42,7 +42,8 @@ public class FeedController {
     }
 
     @Operation(summary = "숏폼 피드 조회",
-            description = "로그인 회원이 아직 투표하지 않은 재판만 인기와 최신성을 반영한 순서로 최대 10장 반환한다. "
+            description = "아직 투표하지 않은 재판을 인기와 최신성을 반영한 순서로 최대 10장 반환한다. "
+                    + "첫 페이지 조회에서 미투표 재판이 없으면 이미 투표한 재판을 같은 기준으로 조회한다. "
                     + "다음 페이지는 nextCursor로 연속 조회한다. 조회할 재판을 모두 소진하면 nextCursor는 null이다.")
     @GetMapping("/shorts")
     public ApiResponse<ShortFeedResponse> getShorts(

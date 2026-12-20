@@ -93,7 +93,7 @@ class ShortFeedControllerTest {
     }
 
     @Test
-    void 다른_회원의_커서는_사용할_수_없고_미투표_재판이_없으면_빈_목록을_반환한다() throws Exception {
+    void 다른_회원의_커서는_사용할_수_없다() throws Exception {
         for (int index = 0; index < 11; index++) saveTrial("다른 회원 커서 " + index);
         String cursor = cursor(getPage(null));
         assertThat(cursor).isNotNull();
@@ -103,10 +103,35 @@ class ShortFeedControllerTest {
                         .param("cursor", cursor))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
+    }
 
-        for (Trial trial : trialRepository.findAllByCategoryId(category.getId())) {
+    @Test
+    void 모든_재판에_투표하면_투표한_재판을_계속_넘길_수_있다() throws Exception {
+        List<Long> votedIds = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            Trial trial = saveTrial("다시 보는 재판 " + index);
             voteRepository.save(new Vote(trial.getId(), viewer.memberId(), 101L));
+            votedIds.add(trial.getId());
         }
+
+        String first = getPage(null);
+        assertThat(trialIds(first)).hasSize(10);
+        assertThat(cursor(first)).isNotNull();
+        assertThat(JsonPath.<List<Boolean>>read(first, "$.data.content[*].voted")).containsOnly(true);
+        String second = getPage(cursor(first));
+        assertThat(trialIds(second)).hasSize(2);
+        assertThat(JsonPath.<List<Boolean>>read(second, "$.data.content[*].voted")).containsOnly(true);
+        List<Long> shown = new ArrayList<>(trialIds(first));
+        shown.addAll(trialIds(second));
+        assertThat(shown).containsExactlyInAnyOrderElementsOf(votedIds);
+        assertThat(cursor(second)).isNull();
+
+        Trial unvoted = saveTrial("새 미투표 재판");
+        assertThat(trialIds(getPage(null))).containsExactly(unvoted.getId());
+    }
+
+    @Test
+    void 후보_재판이_한_건도_없으면_빈_목록을_반환한다() throws Exception {
         String response = getPage(null);
         assertThat(trialIds(response)).isEmpty();
         assertThat(cursor(response)).isNull();

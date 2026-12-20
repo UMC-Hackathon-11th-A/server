@@ -52,14 +52,22 @@ public class FeedService {
             throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
         }
         ShortFeedCursorStore.Page page = cursor == null
-                ? cursorStore.firstPage(memberId, categoryId, rankCandidates(memberId, categoryId))
-                : nextUnvotedPage(memberId, cursorStore.resume(memberId, categoryId, cursor));
+                ? firstPage(memberId, categoryId)
+                : nextPage(memberId, cursorStore.resume(memberId, categoryId, cursor));
         return new ShortFeedResponse(trialQueryService.getCardsInOrder(page.trialIds(), memberId), page.nextCursor());
     }
 
-    private List<Long> rankCandidates(Long memberId, Long categoryId) {
+    private ShortFeedCursorStore.Page firstPage(Long memberId, Long categoryId) {
+        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, memberId, false);
+        boolean reviewVoted = candidates.isEmpty();
+        if (reviewVoted) {
+            candidates = trialRepository.findFeedCandidates(categoryId, memberId, true);
+        }
+        return cursorStore.firstPage(memberId, categoryId, reviewVoted, rankCandidates(candidates));
+    }
+
+    private List<Long> rankCandidates(List<TrialFeedCandidate> candidates) {
         LocalDateTime cutoff = LocalDateTime.now(clock);
-        List<TrialFeedCandidate> candidates = trialRepository.findFeedCandidates(categoryId, memberId);
         List<Long> trialIds = candidates.stream().map(TrialFeedCandidate::getTrialId).toList();
         Map<Long, Double> popularityScores = new HashMap<>();
         for (int start = 0; start < trialIds.size(); start += RANK_BATCH_SIZE) {
@@ -86,17 +94,18 @@ public class FeedService {
     }
 
     /**
-     * 스냅샷을 만들고 나서 투표했거나 사라진 재판을 건너뛴다.
-     * 다음 노출 후보까지 찾고 나면 그 위치를 커서로 반환한다.
+     * 스냅샷의 투표 상태와 달라졌거나 사라진 재판을 건너뛴다.
+     * 현재 조회 조건에 맞는 다음 후보의 위치를 커서로 반환한다.
      *
      * @author 최준혁
      */
-    private ShortFeedCursorStore.Page nextUnvotedPage(Long memberId, ShortFeedCursorStore.Window window) {
+    private ShortFeedCursorStore.Page nextPage(Long memberId, ShortFeedCursorStore.Window window) {
         List<Long> trialIds = window.trialIds();
         List<Long> visibleIds = new ArrayList<>(ShortFeedCursorStore.PAGE_SIZE);
         for (int start = window.offset(); start < trialIds.size();) {
             int end = start + Math.min(SCAN_BATCH_SIZE, trialIds.size() - start);
-            Set<Long> eligible = Set.copyOf(trialRepository.findUnvotedFeedIds(trialIds.subList(start, end), memberId));
+            Set<Long> eligible = Set.copyOf(trialRepository.findFeedIdsByVoteStatus(
+                    trialIds.subList(start, end), memberId, window.reviewVoted()));
             for (int index = start; index < end; index++) {
                 Long trialId = trialIds.get(index);
                 if (eligible.contains(trialId)) {

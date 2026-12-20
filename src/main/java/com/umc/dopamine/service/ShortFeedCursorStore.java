@@ -28,7 +28,7 @@ public class ShortFeedCursorStore {
     private final Clock clock;
     private final LinkedHashMap<UUID, Snapshot> snapshots = new LinkedHashMap<>(16, 0.75f, true);
 
-    synchronized Page firstPage(long memberId, Long categoryId, List<Long> trialIds) {
+    synchronized Page firstPage(long memberId, Long categoryId, boolean reviewVoted, List<Long> trialIds) {
         if (trialIds.size() <= PAGE_SIZE) {
             return new Page(List.copyOf(trialIds), null);
         }
@@ -39,7 +39,8 @@ public class ShortFeedCursorStore {
             snapshots.pollFirstEntry();
         }
         UUID snapshotId = UUID.randomUUID();
-        Snapshot snapshot = new Snapshot(memberId, categoryId, List.copyOf(trialIds), now.plus(CURSOR_VALIDITY));
+        Snapshot snapshot = new Snapshot(
+                memberId, categoryId, List.copyOf(trialIds), reviewVoted, now.plus(CURSOR_VALIDITY));
         snapshots.put(snapshotId, snapshot);
         return new Page(snapshot.trialIds().subList(0, PAGE_SIZE), token(snapshotId, PAGE_SIZE));
     }
@@ -55,8 +56,9 @@ public class ShortFeedCursorStore {
             throw new BusinessException(ErrorCode.INVALID_CURSOR);
         }
         snapshots.put(cursor.snapshotId(),
-                new Snapshot(snapshot.memberId(), snapshot.categoryId(), snapshot.trialIds(), now.plus(CURSOR_VALIDITY)));
-        return new Window(cursor.snapshotId(), snapshot.trialIds(), cursor.offset());
+                new Snapshot(snapshot.memberId(), snapshot.categoryId(), snapshot.trialIds(),
+                        snapshot.reviewVoted(), now.plus(CURSOR_VALIDITY)));
+        return new Window(cursor.snapshotId(), snapshot.trialIds(), cursor.offset(), snapshot.reviewVoted());
     }
 
     private static String token(UUID snapshotId, int offset) {
@@ -66,13 +68,14 @@ public class ShortFeedCursorStore {
     record Page(List<Long> trialIds, String nextCursor) {
     }
 
-    record Window(UUID snapshotId, List<Long> trialIds, int offset) {
+    record Window(UUID snapshotId, List<Long> trialIds, int offset, boolean reviewVoted) {
         Page page(List<Long> visibleIds, int nextOffset) {
             return new Page(visibleIds, nextOffset < trialIds.size() ? token(snapshotId, nextOffset) : null);
         }
     }
 
-    private record Snapshot(long memberId, Long categoryId, List<Long> trialIds, Instant expiresAt) {
+    private record Snapshot(
+            long memberId, Long categoryId, List<Long> trialIds, boolean reviewVoted, Instant expiresAt) {
     }
 
     private record Cursor(UUID snapshotId, int offset) {
