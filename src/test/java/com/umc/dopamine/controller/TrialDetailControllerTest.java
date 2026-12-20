@@ -6,15 +6,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.umc.dopamine.entity.Category;
+import com.umc.dopamine.entity.Opinion;
 import com.umc.dopamine.entity.Trial;
 import com.umc.dopamine.entity.TrialOption;
 import com.umc.dopamine.entity.Vote;
 import com.umc.dopamine.repository.CategoryRepository;
+import com.umc.dopamine.repository.OpinionRepository;
 import com.umc.dopamine.repository.TrialOptionRepository;
 import com.umc.dopamine.repository.TrialRepository;
 import com.umc.dopamine.repository.VoteRepository;
 import com.umc.dopamine.support.TestLogin;
 import com.umc.dopamine.support.TestLogin.TestMember;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +34,7 @@ class TrialDetailControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private CategoryRepository categoryRepository;
+    @Autowired private OpinionRepository opinionRepository;
     @Autowired private TrialRepository trialRepository;
     @Autowired private TrialOptionRepository trialOptionRepository;
     @Autowired private VoteRepository voteRepository;
@@ -59,12 +63,33 @@ class TrialDetailControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, me.authorization()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.authorNickname").value("상**"))
+                .andExpect(jsonPath("$.data.opinionCount").value(0))
                 .andExpect(jsonPath("$.data.viewCount").value(1));
 
         mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
                         .header(HttpHeaders.AUTHORIZATION, me.authorization()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.viewCount").value(2));
+    }
+
+    @Test
+    void 상세와_미리보기는_투표_전에도_삭제되지_않은_의견과_답글_수를_제공한다() throws Exception {
+        Opinion parent = opinionRepository.save(new Opinion(trial.getId(), me.memberId(), "원댓글"));
+        opinionRepository.save(new Opinion(trial.getId(), me.memberId(), "다른 원댓글"));
+        opinionRepository.save(new Opinion(trial.getId(), me.memberId(), parent.getId(), "답글", null));
+        parent.delete(LocalDateTime.now());
+
+        mockMvc.perform(get("/api/trials/{trialId}/preview", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voted").value(false))
+                .andExpect(jsonPath("$.data.opinionCount").value(2));
+
+        mockMvc.perform(get("/api/trials/{trialId}", trial.getId())
+                        .header(HttpHeaders.AUTHORIZATION, me.authorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voted").value(false))
+                .andExpect(jsonPath("$.data.opinionCount").value(2));
     }
 
     @Test

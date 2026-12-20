@@ -70,6 +70,9 @@ public class TrialQueryService {
             optionVoteCounts.put(row.getOptionId(), row.getCount());
         }
         long voteCount = optionVoteCounts.values().stream().mapToLong(Long::longValue).sum();
+        long opinionCount = opinionRepository.countByTrial(List.of(trialId)).stream()
+                .mapToLong(TrialCount::getCount)
+                .sum();
         boolean voted = myOptionId != null;
         List<TrialDetailResponse.Option> options = trialOptionRepository
                 .findByTrial_IdOrderByDisplayOrderAsc(trialId).stream()
@@ -83,7 +86,7 @@ public class TrialQueryService {
         return new TrialDetailResponse(
                 trial.getId(), trial.getTitle(), trial.getCategory().getId(), trial.getCategory().getName(),
                 authorNicknames(List.of(trial)).get(trial.getAuthorId()),
-                voteCount, trial.getViewCount(), voted, trial.getBody(), myOptionId, options);
+                voteCount, trial.getViewCount(), opinionCount, voted, trial.getBody(), myOptionId, options);
     }
 
     /**
