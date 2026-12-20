@@ -29,21 +29,22 @@ public interface TrialRepository extends JpaRepository<Trial, Long> {
             select t.id as trialId, t.createdAt as createdAt
             from Trial t
             where (:categoryId is null or t.category.id = :categoryId)
-              and not exists (
+              and (case when exists (
                   select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
-              )
+              ) then true else false end) = :voted
             """)
     List<TrialFeedCandidate> findFeedCandidates(
-            @Param("categoryId") Long categoryId, @Param("memberId") Long memberId);
+            @Param("categoryId") Long categoryId, @Param("memberId") Long memberId, @Param("voted") boolean voted);
 
     @Query("""
             select t.id from Trial t
             where t.id in :trialIds
-              and not exists (
+              and (case when exists (
                   select 1 from Vote v where v.id.trialId = t.id and v.id.voterId = :memberId
-              )
+              ) then true else false end) = :voted
             """)
-    List<Long> findUnvotedFeedIds(@Param("trialIds") List<Long> trialIds, @Param("memberId") Long memberId);
+    List<Long> findFeedIdsByVoteStatus(
+            @Param("trialIds") List<Long> trialIds, @Param("memberId") Long memberId, @Param("voted") boolean voted);
 
     @Query("select t from Trial t join fetch t.category where t.category.id = :categoryId")
     List<Trial> findAllByCategoryId(@Param("categoryId") Long categoryId);
