@@ -1,13 +1,11 @@
-# ⚖️ 도파민 재판소 Server
+# 버드나무 백엔드
 
-재판 글과 투표, 의견 등의 기능을 제공하기 위한 도파민 재판소의 백엔드 서버입니다.
-
-> 현재 프로젝트 초기 설정 및 기능 개발 단계입니다.
+버드나무의 회원 인증, 재판 등록·검색·투표, 의견·답글·공감, 홈·숏폼 피드와 마이페이지를 제공하는 백엔드입니다.
 
 ## 기술 스택
 
 - Java 21
-- Spring Boot
+- Spring Boot 4.2
 - Gradle
 - Spring Data JPA
 - MySQL Connector/J
@@ -32,57 +30,18 @@ git clone https://github.com/UMC-Hackathon-11th-A/server.git
 cd server
 ```
 
-### 3. 서버 실행
-
-Windows PowerShell:
-
-```powershell
-.\gradlew.bat bootRun
-```
-
-macOS / Linux:
-
-```bash
-./gradlew bootRun
-```
-
-### 4. 테스트 및 빌드
-
-Windows PowerShell:
-
-```powershell
-.\gradlew.bat test
-.\gradlew.bat build
-```
-
-macOS / Linux:
-
-```bash
-./gradlew test
-./gradlew build
-```
-
-> Gradle이 Java 21을 사용할 수 있어야 합니다. DB 연결과 배포 환경 설정은 팀의 설정에 따라 달라질 수 있습니다.
-
-## API 문서
-
-- 로컬 Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- 배포 Swagger: [Swagger UI](http://15.135.10.125/swagger-ui/index.html)
-
-> 배포 주소와 API 동작 여부는 서버 배포 상태에 따라 달라질 수 있습니다.
-
-## 데이터베이스
+### 3. 로컬 MySQL과 환경 변수 준비
 
 - DBMS: MySQL 8.4
 - ORM: Spring Data JPA
 
-### 데이터베이스 생성
+#### 데이터베이스 생성
 
 ```sql
 CREATE DATABASE project_db;
 ```
 
-### 환경변수 설정
+#### 환경 변수 설정
 
 `.env.example`을 복사해 프로젝트 루트에 `.env`를 만들고 데이터베이스 연결 정보와 JWT 서명 키를 설정합니다.
 
@@ -118,7 +77,53 @@ REFRESH_COOKIE_SECURE=true
 
 > 운영처럼 프론트(예: Vercel)와 API 도메인이 다르면 `CORS_ALLOWED_ORIGINS` 에 프론트 Origin 을, `REFRESH_COOKIE_SAME_SITE=None` 을 설정하고 API 를 HTTPS 로 제공해야 합니다. 서버는 nginx 같은 프록시 뒤에서 `X-Forwarded-*` 헤더로 원래 스킴(HTTPS)을 인식합니다(`server.forward-headers-strategy: framework`).
 
-### 칭호
+### 4. 서버 실행
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat bootRun
+```
+
+macOS / Linux:
+
+```bash
+./gradlew bootRun
+```
+
+### 5. 테스트 및 빌드
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat test
+.\gradlew.bat build
+```
+
+macOS / Linux:
+
+```bash
+./gradlew test
+./gradlew build
+```
+
+> Gradle이 Java 21을 사용할 수 있어야 합니다. DB 연결과 배포 환경 설정은 팀의 설정에 따라 달라질 수 있습니다.
+
+## API 문서
+
+- 로컬 Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+- 배포 Swagger: [Swagger UI](https://api.umc-dopamine-a.p-e.kr/swagger-ui/index.html)
+
+- 배포 상태 확인은 [상태 API](https://api.umc-dopamine-a.p-e.kr/api/health)에서 확인할 수 있습니다.
+
+## 주요 동작
+
+- 재판 작성은 제목 2~40자, 본문 1~2,000자, 서로 다른 선택지 2개를 받습니다.
+- 상세 조회에서는 본문을 곧바로 볼 수 있고 판세와 의견은 투표 후 공개됩니다. 숏폼 미리보기는 조회수를 올리지 않습니다.
+- 숏폼은 미투표 재판을 먼저 보여주며 전부 투표했을 때는 이미 투표한 재판을 보여줍니다. 마이페이지의 내 투표 목록은 최근 투표순입니다.
+- `develop`에 변경 사항이 반영되면 GitHub Actions가 테스트·빌드 후 EC2에 배포합니다. 운영 데이터베이스는 MySQL RDS입니다.
+
+## 칭호
 
 투표·의견·공감 활동이 아래 조건을 충족하면 칭호가 자동으로 지급됩니다.
 
@@ -136,7 +141,7 @@ REFRESH_COOKIE_SECURE=true
 | 배설가 | 아직 공감이 없는 원댓글 3개 작성 |
 | 이의 있음! | 공감 2개 이상·추천 상위 3개인 내 의견의 선택지가 4표 이상 재판에서 한 표 차 열세를 따라잡기 |
 
-마이페이지의 칭호 화면에서 전체 목록과 획득 여부를 보고 대표 칭호를 선택할 수 있습니다. 발급받은 칭호와 최초 획득 시각은 보존됩니다. 투표·의견 작성 응답의 `earnedTitle`은 해당 요청을 한 회원이 새로 받은 칭호가 있을 때 첫 번째 이름을 반환합니다.
+첫 칭호를 획득하면 대표 칭호로 자동 설정됩니다. 마이페이지의 칭호 화면에서 전체 목록과 획득 여부를 보고 대표 칭호를 변경할 수 있습니다. 발급받은 칭호와 최초 획득 시각은 보존됩니다. 투표·의견 작성 응답의 `earnedTitle`은 해당 요청을 한 회원이 새로 받은 칭호가 있을 때 첫 번째 이름을 반환합니다.
 
 ## 폴더 구조
 
@@ -148,6 +153,7 @@ server/
 │   │   │   ├── controller/        # HTTP 요청 및 응답 처리
 │   │   │   ├── dto/               # 요청·응답 데이터 객체
 │   │   │   ├── entity/            # 데이터 모델
+│   │   │   ├── global/            # 공통 설정·인증·오류 처리
 │   │   │   ├── repository/        # 데이터 접근
 │   │   │   ├── service/           # 비즈니스 로직
 │   │   │   └── DopamineApplication.java
@@ -156,6 +162,7 @@ server/
 │   └── test/                      # 테스트 코드
 ├── CONTRIBUTING.md                # 협업 규칙
 ├── README.md
+├── .env.example                   # 환경 변수 예제
 ├── build.gradle                   # 의존성 및 빌드 설정
 ├── gradlew                        # Gradle Wrapper: macOS / Linux
 └── gradlew.bat                    # Gradle Wrapper: Windows
@@ -172,4 +179,4 @@ server/
 ## 관련 링크
 
 - [웹 저장소](https://github.com/UMC-Hackathon-11th-A/web)
-- [ERD Cloud](https://www.erdcloud.com/d/Yh28BreBE5BX5kkpF)
+- [ERD Cloud](https://www.erdcloud.com/d/hNtFEFLEezb24um7D)
